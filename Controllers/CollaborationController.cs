@@ -1,0 +1,153 @@
+using System.Security.Claims;
+using daamtavre.api.Data;
+using daamtavre.api.DTOs.Collaboration;
+using daamtavre.api.Models;
+using daamtavre.api.Models.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace daamtavre.api.Controllers;
+
+[ApiController]
+[Authorize]
+public class CollaborationController : ControllerBase
+{
+    private readonly ApplicationDbContext _context;
+
+    public CollaborationController(ApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpGet("api/projects/{projectId:int}/collaboration-requests")]
+    public async Task<ActionResult<List<CollaborationRequestDto>>> GetRequestsForProject(int projectId)
+    {
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null)
+        {
+            return NotFound();
+        }
+
+        if (project.OwnerId != CurrentUserId)
+        {
+            return Forbid();
+        }
+
+        var requests = await _context.CollaborationRequests
+            .Include(r => r.Requester)
+            .Where(r => r.ProjectId == projectId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+
+        return Ok(requests.Select(ToDto));
+    }
+
+    [HttpPost("api/projects/{projectId:int}/collaboration-requests")]
+    public async Task<ActionResult<CollaborationRequestDto>> CreateRequest(int projectId, CreateCollaborationRequestRequest request)
+    {
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null)
+        {
+            return NotFound();
+        }
+
+        if (project.OwnerId == CurrentUserId)
+        {
+            return BadRequest("You cannot request to collaborate on your own project.");
+        }
+
+        var alreadyRequested = await _context.CollaborationRequests
+            .AnyAsync(r => r.ProjectId == projectId
+                           && r.RequesterId == CurrentUserId
+                           && r.Status == CollaborationStatus.Pending);
+
+        if (alreadyRequested)
+        {
+            return BadRequest("You already have a pending request for this project.");
+        }
+
+        var collaborationRequest = new CollaborationRequest
+        {
+            ProjectId = projectId,
+            RequesterId = CurrentUserId,
+            Message = request.Message
+        };
+
+        _context.CollaborationRequests.Add(collaborationRequest);
+        await _context.SaveChangesAsync();
+
+        await _context.Entry(collaborationRequest).Reference(r => r.Requester).LoadAsync();
+
+        return CreatedAtAction(nameof(GetRequestsForProject), new { projectId }, ToDto(collaborationRequest));
+    }
+
+    [HttpPut("api/collaboration-requests/{id:int}/accept")]
+    public async Task<IActionResult> AcceptRequest(int id) => await RespondToRequest(id, CollaborationStatus.Accepted);
+
+    [HttpPut("api/collaboration-requests/{id:int}/reject")]
+    public async Task<IActionResult> RejectRequest(int id) => await RespondToRequest(id, CollaborationStatus.Rejected);
+
+    [HttpDelete("api/collaboration-requests/{id:int}")]
+    public async Task<IActionResult> WithdrawRequest(int id)
+    {
+        var collaborationRequest = await _context.CollaborationRequests
+            .Include(r => r.Project)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (collaborationRequest is null)
+        {
+            return NotFound();
+        }
+
+        if (collaborationRequest.RequesterId != CurrentUserId)
+        {
+            return Forbid();
+        }
+
+        _context.CollaborationRequests.Remove(collaborationRequest);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    private async Task<IActionResult> RespondToRequest(int id, CollaborationStatus newStatus)
+    {
+        var collaborationRequest = await _context.CollaborationRequests
+            .Include(r => r.Project)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (collaborationRequest is null)
+        {
+            return NotFound();
+        }
+
+        if (collaborationRequest.Project!.OwnerId != CurrentUserId)
+        {
+            return Forbid();
+        }
+
+        if (collaborationRequest.Status != CollaborationStatus.Pending)
+        {
+            return BadRequest("This request has already been responded to.");
+        }
+
+        collaborationRequest.Status = newStatus;
+        collaborationRequest.RespondedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    private static CollaborationRequestDto ToDto(CollaborationRequest request) => new()
+    {
+        Id = request.Id,
+        ProjectId = request.ProjectId,
+        RequesterId = request.RequesterId,
+        RequesterDisplayName = request.Requester?.DisplayName ?? string.Empty,
+        Message = request.Message,
+        Status = request.Status,
+        CreatedAt = request.CreatedAt,
+        RespondedAt = request.RespondedAt
+    };
+}

@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# optional (if you don't want secrets pushed)
+appsettings.Development.json
