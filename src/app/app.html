@@ -1,0 +1,23 @@
+<nav class="app-nav">
+  <a routerLink="/open-projects" routerLinkActive="active">Open Projects</a>
+  <a routerLink="/community" routerLinkActive="active">Community</a>
+
+  @if (isAuthenticated()) {
+    <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+    <a routerLink="/projects" routerLinkActive="active">Projects</a>
+    <a routerLink="/collaboration" routerLinkActive="active">Collaboration</a>
+    <a routerLink="/profiles/me" routerLinkActive="active">Profile</a>
+
+    <span class="nav-spacer"></span>
+    <span class="nav-user">{{ currentUser()?.displayName }}</span>
+    <button type="button" (click)="logout()">Logout</button>
+  } @else {
+    <span class="nav-spacer"></span>
+    <a routerLink="/auth/login" routerLinkActive="active">Login</a>
+    <a routerLink="/auth/register" routerLinkActive="active">Register</a>
+  }
+</nav>
+
+<main>
+  <router-outlet></router-outlet>
+</main>
