@@ -66,6 +66,8 @@ public static class ProjectMapper
         Notes = asset.Notes,
         UploadedById = asset.UploadedById,
         UploadedByDisplayName = asset.UploadedBy?.DisplayName ?? string.Empty,
-        UploadedAt = asset.UploadedAt
+        UploadedAt = asset.UploadedAt,
+        UploadStatus = asset.UploadStatus,
+        RejectionReason = asset.RejectionReason
     };
 }

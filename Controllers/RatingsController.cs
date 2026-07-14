@@ -1,7 +1,8 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Ratings;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models;
+using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,21 +14,25 @@ namespace daamtavre.api.Controllers;
 public class RatingsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IProjectAccessService _access;
+    private readonly IRatingService _ratingService;
 
-    public RatingsController(ApplicationDbContext context)
+    public RatingsController(ApplicationDbContext context, IProjectAccessService access, IRatingService ratingService)
     {
         _context = context;
+        _access = access;
+        _ratingService = ratingService;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private string? CurrentUserIdOrNull => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private string CurrentUserId => User.GetUserId();
+    private string? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<ProjectRatingSummaryDto>> GetRating(int projectId)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
-        if (project is null)
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserIdOrNull))
         {
             return NotFound();
         }
@@ -90,7 +95,7 @@ public class RatingsController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
-        await RecalculateRatingAsync(project);
+        await _ratingService.RecalculateRatingAsync(project);
 
         return Ok(new ProjectRatingSummaryDto
         {
@@ -120,22 +125,8 @@ public class RatingsController : ControllerBase
 
         _context.ProjectRatings.Remove(rating);
         await _context.SaveChangesAsync();
-        await RecalculateRatingAsync(project);
+        await _ratingService.RecalculateRatingAsync(project);
 
         return NoContent();
-    }
-
-    private async Task RecalculateRatingAsync(MusicProject project)
-    {
-        var stats = await _context.ProjectRatings
-            .Where(r => r.ProjectId == project.Id)
-            .GroupBy(r => 1)
-            .Select(g => new { Count = g.Count(), Average = g.Average(r => (double)r.Score) })
-            .FirstOrDefaultAsync();
-
-        project.RatingsCount = stats?.Count ?? 0;
-        project.AverageRating = stats?.Average ?? 0;
-
-        await _context.SaveChangesAsync();
     }
 }

@@ -1,28 +1,88 @@
+using System.Net;
 using System.Text;
 using daamtavre.api.Configuration;
+using daamtavre.api.Constants;
 using daamtavre.api.Data;
+using daamtavre.api.Hangfire;
+using daamtavre.api.Hubs;
 using daamtavre.api.Models;
 using daamtavre.api.Services;
+using Hangfire;
+using Hangfire.Dashboard;
+using Hangfire.MemoryStorage;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Reads the Sentry:Dsn/Sentry:TracesSampleRate config section automatically. The DSN is not
+// set in any committed appsettings file (set it via `dotnet user-secrets` locally or the
+// Sentry__Dsn environment variable elsewhere) - it's not highly sensitive (write-only,
+// rate-limitable) but committing it is still inconsistent with how the JWT key/connection
+// string are handled. Registered as a hosting-level wrapper, so it still captures exceptions
+// that UseExceptionHandler below also handles, and exceptions thrown before the rest of the
+// pipeline is even built.
+builder.WebHost.UseSentry(options =>
+{
+    options.Release = typeof(Program).Assembly.GetName().Version?.ToString();
+});
+
+// Sets a deliberate, modest ceiling for ordinary JSON request bodies so a future endpoint
+// that forgets to think about body size doesn't inherit Kestrel's much larger implicit
+// default. Upload endpoints explicitly opt into a bigger limit via [RequestSizeLimit], which
+// overrides this per-request regardless of the server-wide value set here.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 1_000_000;
+});
 
 // Add services to the container.
 
 builder.Services.AddControllers();
 
+// Connection string is intentionally absent from appsettings*.json (DB host/credentials
+// are environment-specific). Supply it via `dotnet user-secrets` locally or the
+// ConnectionStrings__DefaultConnection environment variable in other environments.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not set. Configure it via `dotnet user-secrets set ConnectionStrings:DefaultConnection \"...\"` locally, or the ConnectionStrings__DefaultConnection environment variable elsewhere.");
+}
+
+// Integration tests run with ASPNETCORE_ENVIRONMENT=Testing and use EF Core's InMemory
+// provider instead of a real SQL Server - registering both providers in the same service
+// provider throws, so this is a straight branch rather than a post-hoc service override.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (builder.Environment.IsEnvironment("Testing"))
+    {
+        options.UseInMemoryDatabase("daamtavre-tests");
+    }
+    else
+    {
+        options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure());
+    }
+});
 
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
     {
-        options.Password.RequiredLength = 6;
+        options.Password.RequiredLength = 8;
         options.User.RequireUniqueEmail = true;
+
+        // Locks an account out after repeated failed login attempts to slow down
+        // brute-force/credential-stuffing attempts against /auth/login.
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
@@ -30,6 +90,17 @@ builder.Services
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+
+// Fail fast if the JWT signing key was never supplied — appsettings*.json intentionally
+// ships an empty value so a real secret can't accidentally end up committed to source
+// control. Set it via `dotnet user-secrets` locally or the Jwt__Key environment variable
+// elsewhere; shipping a guessable/placeholder key would let anyone who has seen this repo
+// forge valid login tokens for any user.
+if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.StartsWith("REPLACE_", StringComparison.OrdinalIgnoreCase) || jwtSettings.Key.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key is missing or too short. Set it via `dotnet user-secrets set Jwt:Key \"...\"` locally, or the Jwt__Key environment variable elsewhere (at least 32 characters).");
+}
 
 builder.Services
     .AddAuthentication(options =>
@@ -49,12 +120,240 @@ builder.Services
             ValidAudience = jwtSettings.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key))
         };
+
+        // The JWT now lives in an HttpOnly cookie rather than being readable by client JS,
+        // so pull it from the cookie when no Authorization header is present.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (string.IsNullOrEmpty(context.Token) &&
+                    context.Request.Cookies.TryGetValue(CookieNames.AccessToken, out var cookieToken))
+                {
+                    context.Token = cookieToken;
+                }
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
 
+builder.Services.Configure<CookieSettings>(builder.Configuration.GetSection(CookieSettings.SectionName));
+var cookieSettings = builder.Configuration.GetSection(CookieSettings.SectionName).Get<CookieSettings>() ?? new CookieSettings();
+
+// A leftover placeholder here wouldn't fail like a missing JWT key would - the browser would
+// just silently refuse to set/send cookies with an invalid Domain, breaking auth in a way
+// that's confusing to diagnose. Fail fast instead.
+if (cookieSettings.Domain?.StartsWith("REPLACE_", StringComparison.OrdinalIgnoreCase) == true)
+{
+    throw new InvalidOperationException(
+        "Cookies:Domain is still set to its placeholder value. Set it to the shared parent domain (e.g. \"daamtavre.com\") if the frontend and API are on different subdomains, or remove the setting entirely for a same-origin deployment.");
+}
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = CookieNames.Antiforgery;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.None
+        : CookieSecurePolicy.Always;
+    if (!string.IsNullOrWhiteSpace(cookieSettings.Domain))
+    {
+        options.Cookie.Domain = cookieSettings.Domain;
+    }
+});
+
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
+builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
+builder.Services.AddScoped<IRatingService, RatingService>();
+builder.Services.AddScoped<IProjectContributorsService, ProjectContributorsService>();
+builder.Services.AddScoped<AssetScanService>();
+
+// ClamAv:Host is unset until clamd is actually stood up - until then uploads are approved
+// without being scanned (NullVirusScanner), but the rest of the pipeline (statuses, Hangfire
+// job, SignalR notifications) is fully wired so swapping in ClamAvVirusScanner later is just config.
+if (string.IsNullOrWhiteSpace(builder.Configuration["ClamAv:Host"]))
+{
+    // Letting uploads bypass scanning is acceptable for local/dev work but must never happen
+    // silently in Production - fail fast the same way the JWT key/connection string do.
+    if (builder.Environment.IsProduction())
+    {
+        throw new InvalidOperationException(
+            "ClamAv:Host is not set. Uploads would be accepted without virus scanning in Production. Configure ClamAv:Host (and ClamAv:Port if not the 3310 default) via an environment variable before deploying.");
+    }
+
+    builder.Services.AddScoped<IVirusScanner, NullVirusScanner>();
+}
+else
+{
+    builder.Services.AddScoped<IVirusScanner, ClamAvVirusScanner>();
+}
+
+builder.Services.AddSignalR();
+
+// Integration tests run with ASPNETCORE_ENVIRONMENT=Testing and have no real SQL Server to
+// point Hangfire's storage at - they get an in-memory job store instead so RecurringJob.AddOrUpdate
+// below (and any BackgroundJob.Enqueue call hit during a test) doesn't require real connectivity.
+builder.Services.AddHangfire(config =>
+{
+    config
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings();
+
+    if (builder.Environment.IsEnvironment("Testing"))
+    {
+        config.UseMemoryStorage();
+    }
+    else
+    {
+        config.UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"));
+    }
+});
+builder.Services.AddHangfireServer();
+
+// The Angular app is typically deployed on a different origin than the API, so CORS must
+// be explicitly opened for it. Origins come from config (Cors:AllowedOrigins) rather than
+// being hardcoded, since the production frontend domain isn't known at this layer.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+
+// An unreplaced "REPLACE_..." placeholder here would otherwise pass the `Length > 0` check
+// below and get handed to WithOrigins() as a literal, malformed origin - CORS would then
+// fail in a confusing way (every cross-origin request silently rejected) instead of the
+// app refusing to start, which is what happens for the other prod placeholders.
+if (builder.Environment.IsProduction() &&
+    allowedOrigins.Any(o => o.StartsWith("REPLACE_", StringComparison.OrdinalIgnoreCase)))
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins still contains an unreplaced \"REPLACE_...\" placeholder. Set it to the real production frontend URL(s) before deploying.");
+}
+
+if (builder.Environment.IsProduction() &&
+    builder.Configuration["AllowedHosts"]?.StartsWith("REPLACE_", StringComparison.OrdinalIgnoreCase) == true)
+{
+    throw new InvalidOperationException(
+        "AllowedHosts is still set to its placeholder value. Set it to the real production hostname before deploying.");
+}
+
+// The container only serves plain HTTP (see Dockerfile) and expects a TLS-terminating
+// reverse proxy/load balancer in front of it in every real deployment. Without this, the
+// app never sees the original client IP/scheme: rate limiting below (which partitions by
+// RemoteIpAddress) would key everything off the proxy's IP instead of the real client, and
+// UseHttpsRedirection could loop-redirect behind a proxy that already terminated TLS.
+// Configure the proxy's IP (or the private network/CIDR it sits on) via the
+// TrustedProxies__Addresses / TrustedProxies__Networks environment variables - only
+// forwarded headers from these trusted sources are honored.
+var trustedProxyAddresses = builder.Configuration.GetSection("TrustedProxies:Addresses").Get<string[]>() ?? [];
+var trustedProxyNetworks = builder.Configuration.GetSection("TrustedProxies:Networks").Get<string[]>() ?? [];
+
+if (builder.Environment.IsProduction() && trustedProxyAddresses.Length == 0 && trustedProxyNetworks.Length == 0)
+{
+    builder.Logging.AddConsole();
+    using var startupLoggerFactory = LoggerFactory.Create(b => b.AddConsole());
+    startupLoggerFactory.CreateLogger("Startup").LogWarning(
+        "No TrustedProxies:Addresses/Networks configured in Production. Forwarded headers " +
+        "(client IP/scheme) from the reverse proxy will not be honored, which breaks per-IP " +
+        "rate limiting and may break HTTPS redirection behind a TLS-terminating proxy.");
+}
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    foreach (var address in trustedProxyAddresses)
+    {
+        if (IPAddress.TryParse(address, out var ip))
+        {
+            options.KnownProxies.Add(ip);
+        }
+    }
+
+    foreach (var network in trustedProxyNetworks)
+    {
+        var parts = network.Split('/');
+        if (parts.Length == 2 && IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var prefixLength))
+        {
+            options.KnownIPNetworks.Add(new System.Net.IPNetwork(prefix, prefixLength));
+        }
+    }
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                .WithHeaders("Content-Type", "Authorization", "X-XSRF-TOKEN")
+                .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+                .AllowCredentials();
+        }
+    });
+});
+
+// Throttles /api/auth/login and /api/auth/register per client IP so Identity's account
+// lockout (5 failed attempts/15 min, per-account) isn't the only defense against
+// brute-force/credential-stuffing - this also caps the request rate before it ever
+// reaches the password check.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    // File uploads are more expensive (disk I/O, virus scan job, storage quota) than a
+    // typical request, so they get a tighter per-IP ceiling than the general API traffic below.
+    options.AddPolicy("upload", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    // Asset downloads are anonymous (no auth/account-level throttle backs them up) and each
+    // hit is a disk read + full file transfer, so they get their own ceiling between the
+    // tight "upload" policy and the generic global one below.
+    options.AddPolicy("download", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 40,
+            QueueLimit = 0
+        }));
+
+    // Every other endpoint (comments, ratings, collaboration requests, search/list browsing,
+    // downloads) previously had no rate limiting at all - this is a general-purpose backstop
+    // against scraping/spam/storage-exhaustion abuse, well above normal interactive usage.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = 120,
+                QueueLimit = 0
+            }));
+});
+
+builder.Services.AddProblemDetails();
+
+// Bare AddHealthChecks() always reports healthy regardless of actual DB connectivity,
+// defeating the point of wiring it to a load balancer/orchestrator readiness probe.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -85,20 +384,164 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// Gives in-flight requests, the Hangfire server, and open SignalR connections time to drain
+// on SIGTERM/rolling-restart instead of being cut off at the framework's 5-second default.
+builder.Services.Configure<HostOptions>(options =>
+{
+    options.ShutdownTimeout = TimeSpan.FromSeconds(30);
+});
+
 var app = builder.Build();
 
+// Every instance running this unconditionally would race to apply migrations concurrently
+// in a multi-instance deployment. Defaults to on for local/dev convenience; for Production,
+// either run migrations as a separate one-off deploy step and leave this config key unset
+// (false), or explicitly opt back in via RunMigrationsOnStartup=true if you're confident
+// only one instance will ever start at a time during a deploy.
+var runMigrationsOnStartup = builder.Configuration.GetValue("RunMigrationsOnStartup", !app.Environment.IsProduction());
+if (runMigrationsOnStartup)
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+}
+
 // Configure the HTTP request pipeline.
+
+// Must run before UseHsts/UseHttpsRedirection (and before rate limiting, which partitions by
+// RemoteIpAddress) so the app sees the real client IP/scheme once it's behind the
+// TLS-terminating reverse proxy that every real deployment expects.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHsts();
+}
+
+// Catches unhandled exceptions so internal details (stack traces, SQL errors, file paths)
+// never reach the client; the full exception is still logged server-side.
+app.UseExceptionHandler(exceptionApp =>
+{
+    exceptionApp.Run(async context =>
+    {
+        var exception = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>()?.Error;
+        if (exception is not null)
+        {
+            context.RequestServices.GetRequiredService<ILogger<Program>>()
+                .LogError(exception, "Unhandled exception on {Path}", context.Request.Path);
+        }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await Results.Problem(statusCode: StatusCodes.Status500InternalServerError).ExecuteAsync(context);
+    });
+});
+
+// Equivalent of the frontend's helmet() config - the API has no helmet-style middleware,
+// so these were entirely missing. Applied to every response, including API JSON responses,
+// since browsers consult them regardless of content type (e.g. a stored-XSS file serve).
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
+    await next();
+});
 
 app.UseHttpsRedirection();
+
+app.UseCors("Frontend");
+
+app.UseRateLimiter();
+
+app.MapHealthChecks("/health");
+
+// Runs before authentication/authorization so the XSRF-TOKEN cookie is seeded
+// (and mutating requests are validated) even when the request is unauthenticated,
+// e.g. on register/login where no access_token cookie exists yet. Placing this
+// after UseAuthorization() would let [Authorize] endpoints like /auth/me short-circuit
+// with 401 before ever reaching this middleware, so the cookie never gets set.
+app.Use(async (context, next) =>
+{
+    var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
+
+    // This middleware calls ValidateRequestAsync directly instead of going through MVC's
+    // filter pipeline, so [IgnoreAntiforgeryToken] (e.g. on register/login, which have no
+    // session yet to protect) has to be honored manually via endpoint metadata.
+    // [IgnoreAntiforgeryToken] is the MVC-era attribute, which does NOT implement the
+    // newer Microsoft.AspNetCore.Antiforgery.IAntiforgeryMetadata interface (that's for the
+    // separate minimal-API antiforgery middleware) - GetMetadata<IAntiforgeryMetadata>()
+    // silently always returns null, so this has to check for the attribute itself instead.
+    var requiresValidation = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryTokenAttribute>() is null;
+
+    if (requiresValidation &&
+        (HttpMethods.IsPost(context.Request.Method) ||
+        HttpMethods.IsPut(context.Request.Method) ||
+        HttpMethods.IsDelete(context.Request.Method) ||
+        HttpMethods.IsPatch(context.Request.Method)))
+    {
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsync("CSRF token validation failed.");
+            return;
+        }
+    }
+
+    // Issue (or refresh) the readable XSRF-TOKEN cookie the Angular client attaches
+    // to mutating requests via the X-XSRF-TOKEN header.
+    var tokens = antiforgery.GetAndStoreTokens(context);
+    context.Response.Cookies.Append(CookieNames.XsrfToken, tokens.RequestToken!, new CookieOptions
+    {
+        HttpOnly = false,
+        SameSite = SameSiteMode.Strict,
+        Secure = !app.Environment.IsDevelopment(),
+        Domain = string.IsNullOrWhiteSpace(cookieSettings.Domain) ? null : cookieSettings.Domain
+    });
+
+    await next();
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Mapped after UseAuthentication/UseAuthorization (not alongside Swagger above) so
+// context.User is populated by the time AuthenticatedDashboardAuthorizationFilter runs -
+// defense-in-depth requiring a logged-in user, in case IsDevelopment() is ever misconfigured
+// in a real deployment. There's no admin role system yet, so this can't be tightened further.
+if (app.Environment.IsDevelopment())
+{
+    app.UseHangfireDashboard(options: new DashboardOptions
+    {
+        Authorization = [new AuthenticatedDashboardAuthorizationFilter()]
+    });
+}
+
 app.MapControllers();
+app.MapHub<UploadStatusHub>("/hubs/upload-status");
+
+// Uses the DI-resolved manager rather than the static RecurringJob.AddOrUpdate API - the
+// static API relies on the process-global JobStorage.Current, which isn't reliably set by
+// the time this runs under WebApplicationFactory in integration tests (each test spins up
+// its own host in the same process). Resolving through the container sidesteps that.
+using (var jobScope = app.Services.CreateScope())
+{
+    jobScope.ServiceProvider.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AssetScanService>(
+        "recover-stuck-scans",
+        s => s.RecoverStuckScansAsync(),
+        "*/10 * * * *");
+}
 
 app.Run();
+
+// Exposes the implicit top-level Program class to WebApplicationFactory<Program> in the
+// integration test project, which otherwise can't reference an internal type from another assembly.
+public partial class Program { }

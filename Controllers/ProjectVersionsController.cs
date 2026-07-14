@@ -1,9 +1,9 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Projects;
 using daamtavre.api.DTOs.Versions;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
+using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,20 +15,28 @@ namespace daamtavre.api.Controllers;
 public class ProjectVersionsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IProjectAccessService _access;
 
-    public ProjectVersionsController(ApplicationDbContext context)
+    public ProjectVersionsController(ApplicationDbContext context, IProjectAccessService access)
     {
         _context = context;
+        _access = access;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string CurrentUserId => User.GetUserId();
+    private string? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<List<ProjectVersionSummaryDto>>> GetVersions(int projectId)
     {
-        var projectExists = await _context.MusicProjects.AnyAsync(p => p.Id == projectId);
-        if (!projectExists)
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null)
+        {
+            return NotFound();
+        }
+
+        if (!await _access.CanViewAsync(project, CurrentUserIdOrNull))
         {
             return NotFound();
         }
@@ -40,13 +48,19 @@ public class ProjectVersionsController : ControllerBase
             .OrderByDescending(v => v.VersionNumber)
             .ToListAsync();
 
-        return Ok(versions.Select(ToSummaryDto));
+        return Ok(versions.Select(ProjectVersionMapper.ToSummaryDto));
     }
 
     [HttpGet("{versionNumber:int}")]
     [AllowAnonymous]
     public async Task<ActionResult<ProjectVersionDetailDto>> GetVersion(int projectId, int versionNumber)
     {
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserIdOrNull))
+        {
+            return NotFound();
+        }
+
         var version = await _context.ProjectVersions
             .Include(v => v.CreatedBy)
             .Include(v => v.Assets).ThenInclude(a => a.UploadedBy)
@@ -57,13 +71,19 @@ public class ProjectVersionsController : ControllerBase
             return NotFound();
         }
 
-        return Ok(ToDetailDto(version));
+        return Ok(ProjectVersionMapper.ToDetailDto(version));
     }
 
     [HttpGet("{versionNumber:int}/snapshot")]
     [AllowAnonymous]
     public async Task<ActionResult<List<ProjectAssetDto>>> GetVersionSnapshot(int projectId, int versionNumber)
     {
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserIdOrNull))
+        {
+            return NotFound();
+        }
+
         var versionExists = await _context.ProjectVersions
             .AnyAsync(v => v.ProjectId == projectId && v.VersionNumber == versionNumber);
 
@@ -94,7 +114,7 @@ public class ProjectVersionsController : ControllerBase
             return NotFound();
         }
 
-        if (!await IsContributorAsync(project))
+        if (!await _access.IsContributorAsync(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -142,44 +162,6 @@ public class ProjectVersionsController : ControllerBase
             await _context.Entry(asset).Reference(a => a.UploadedBy).LoadAsync();
         }
 
-        return CreatedAtAction(nameof(GetVersion), new { projectId, versionNumber = version.VersionNumber }, ToDetailDto(version, assets));
+        return CreatedAtAction(nameof(GetVersion), new { projectId, versionNumber = version.VersionNumber }, ProjectVersionMapper.ToDetailDto(version, assets));
     }
-
-    private async Task<bool> IsContributorAsync(MusicProject project)
-    {
-        if (project.OwnerId == CurrentUserId)
-        {
-            return true;
-        }
-
-        return await _context.CollaborationRequests.AnyAsync(r =>
-            r.ProjectId == project.Id && r.RequesterId == CurrentUserId && r.Status == CollaborationStatus.Accepted);
-    }
-
-    private static ProjectVersionSummaryDto ToSummaryDto(ProjectVersion version) => new()
-    {
-        Id = version.Id,
-        ProjectId = version.ProjectId,
-        VersionNumber = version.VersionNumber,
-        Title = version.Title,
-        Notes = version.Notes,
-        CreatedById = version.CreatedById,
-        CreatedByDisplayName = version.CreatedBy?.DisplayName ?? string.Empty,
-        CreatedAt = version.CreatedAt,
-        AssetCount = version.Assets.Count
-    };
-
-    private static ProjectVersionDetailDto ToDetailDto(ProjectVersion version, ICollection<ProjectAsset>? assets = null) => new()
-    {
-        Id = version.Id,
-        ProjectId = version.ProjectId,
-        VersionNumber = version.VersionNumber,
-        Title = version.Title,
-        Notes = version.Notes,
-        CreatedById = version.CreatedById,
-        CreatedByDisplayName = version.CreatedBy?.DisplayName ?? string.Empty,
-        CreatedAt = version.CreatedAt,
-        AssetCount = (assets ?? version.Assets).Count,
-        Assets = (assets ?? version.Assets).Select(ProjectMapper.ToAssetDto).ToList()
-    };
 }

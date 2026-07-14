@@ -1,4 +1,5 @@
 using daamtavre.api.Data;
+using daamtavre.api.DTOs.Common;
 using daamtavre.api.DTOs.Projects;
 using daamtavre.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -23,68 +24,64 @@ public class CommunityController : ControllerBase
     }
 
     [HttpGet("trending")]
-    public async Task<ActionResult<List<MusicProjectSummaryDto>>> GetTrending(
+    public async Task<ActionResult<PagedResult<MusicProjectSummaryDto>>> GetTrending(
         [FromQuery] ProjectType? projectType,
-        [FromQuery] string? genre)
+        [FromQuery] string? genre,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12)
     {
+        (page, pageSize) = PagingExtensions.ClampPaging(page, pageSize);
+
         var since = DateTime.UtcNow.AddDays(-TrendingWindowDays);
 
-        var query = _context.MusicProjects
-            .Include(p => p.Owner)
-            .Include(p => p.ParentProject)
-            .Where(p => p.IsPublished);
+        var baseQuery = _context.MusicProjects.Where(p => p.IsPublished);
 
         if (projectType.HasValue)
         {
-            query = query.Where(p => p.ProjectType == projectType.Value);
+            baseQuery = baseQuery.Where(p => p.ProjectType == projectType.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(genre))
         {
-            query = query.Where(p => p.Genre == genre);
+            baseQuery = baseQuery.Where(p => p.Genre == genre);
         }
 
-        var projects = await query.ToListAsync();
+        // The score is computed via correlated COUNT subqueries so SQL Server does the
+        // aggregation, filtering, ranking, and paging itself - this used to load every
+        // published project (plus every recent rating/comment/fork) into memory first and
+        // rank in C#, which would degrade hard as the catalog grew.
+        var scoredQuery = baseQuery.Select(p => new
+        {
+            Project = p,
+            Score = _context.ProjectRatings.Count(r => r.ProjectId == p.Id && r.CreatedAt >= since) * 2
+                + _context.ProjectComments.Count(c => c.ProjectId == p.Id && c.CreatedAt >= since)
+                + _context.MusicProjects.Count(f => f.ParentProjectId == p.Id && f.CreatedAt >= since) * 3
+        }).Where(x => x.Score > 0);
 
-        var recentRatings = await _context.ProjectRatings
-            .Where(r => r.CreatedAt >= since)
-            .GroupBy(r => r.ProjectId)
-            .Select(g => new { ProjectId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.ProjectId, g => g.Count);
+        var totalCount = Math.Min(await scoredQuery.CountAsync(), MaxResults);
 
-        var recentComments = await _context.ProjectComments
-            .Where(c => c.CreatedAt >= since)
-            .GroupBy(c => c.ProjectId)
-            .Select(g => new { ProjectId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.ProjectId, g => g.Count);
-
-        var recentForks = await _context.MusicProjects
-            .Where(p => p.ParentProjectId != null && p.CreatedAt >= since)
-            .GroupBy(p => p.ParentProjectId!.Value)
-            .Select(g => new { ProjectId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.ProjectId, g => g.Count);
-
-        var ranked = projects
-            .Select(p => new
-            {
-                Project = p,
-                Score = recentRatings.GetValueOrDefault(p.Id) * 2
-                    + recentComments.GetValueOrDefault(p.Id)
-                    + recentForks.GetValueOrDefault(p.Id) * 3
-            })
-            .Where(x => x.Score > 0)
+        var ranked = await scoredQuery
             .OrderByDescending(x => x.Score)
             .ThenByDescending(x => x.Project.UpdatedAt)
-            .Take(MaxResults)
-            .Select(x => ProjectMapper.ToSummaryDto(x.Project));
+            .ThenByDescending(x => x.Project.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(Math.Min(pageSize, Math.Max(MaxResults - (page - 1) * pageSize, 0)))
+            .Select(x => x.Project)
+            .Include(p => p.Owner)
+            .Include(p => p.ParentProject)
+            .ToListAsync();
 
-        return Ok(ranked);
+        return Ok(PagedResult<MusicProjectSummaryDto>.Create(
+            ranked.Select(ProjectMapper.ToSummaryDto).ToList(),
+            totalCount, page, pageSize));
     }
 
     [HttpGet("top-rated")]
-    public async Task<ActionResult<List<MusicProjectSummaryDto>>> GetTopRated(
+    public async Task<ActionResult<PagedResult<MusicProjectSummaryDto>>> GetTopRated(
         [FromQuery] ProjectType? projectType,
-        [FromQuery] string? genre)
+        [FromQuery] string? genre,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12)
     {
         var query = _context.MusicProjects
             .Include(p => p.Owner)
@@ -101,12 +98,14 @@ public class CommunityController : ControllerBase
             query = query.Where(p => p.Genre == genre);
         }
 
-        var projects = await query
+        var paged = await query
             .OrderByDescending(p => p.AverageRating)
             .ThenByDescending(p => p.RatingsCount)
-            .Take(MaxResults)
-            .ToListAsync();
+            .ThenByDescending(p => p.Id)
+            .ToPagedResultAsync(page, pageSize);
 
-        return Ok(projects.Select(ProjectMapper.ToSummaryDto));
+        return Ok(PagedResult<MusicProjectSummaryDto>.Create(
+            paged.Items.Select(ProjectMapper.ToSummaryDto).ToList(),
+            paged.TotalCount, paged.Page, paged.PageSize));
     }
 }

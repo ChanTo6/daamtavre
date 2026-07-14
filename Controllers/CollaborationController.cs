@@ -1,8 +1,9 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Collaboration;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models;
 using daamtavre.api.Models.Enums;
+using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,18 +12,40 @@ namespace daamtavre.api.Controllers;
 
 [ApiController]
 [Authorize]
+[Route("api/collaboration-requests")]
 public class CollaborationController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IProjectAccessService _access;
 
-    public CollaborationController(ApplicationDbContext context)
+    public CollaborationController(ApplicationDbContext context, IProjectAccessService access)
     {
         _context = context;
+        _access = access;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string CurrentUserId => User.GetUserId();
 
-    [HttpGet("api/projects/{projectId:int}/collaboration-requests")]
+    [HttpGet("pending-summary")]
+    public async Task<ActionResult<List<PendingCollaborationSummaryDto>>> GetPendingSummary()
+    {
+        var userId = CurrentUserId;
+
+        var result = await _context.CollaborationRequests
+            .Where(r => r.Status == CollaborationStatus.Pending && r.Project!.OwnerId == userId)
+            .GroupBy(r => new { r.ProjectId, ProjectTitle = r.Project!.Title })
+            .Select(g => new PendingCollaborationSummaryDto
+            {
+                ProjectId = g.Key.ProjectId,
+                ProjectTitle = g.Key.ProjectTitle,
+                PendingCount = g.Count()
+            })
+            .ToListAsync();
+
+        return Ok(result);
+    }
+
+    [HttpGet("~/api/projects/{projectId:int}/collaboration-requests")]
     public async Task<ActionResult<List<CollaborationRequestDto>>> GetRequestsForProject(int projectId)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
@@ -31,7 +54,7 @@ public class CollaborationController : ControllerBase
             return NotFound();
         }
 
-        if (project.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -42,10 +65,10 @@ public class CollaborationController : ControllerBase
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync();
 
-        return Ok(requests.Select(ToDto));
+        return Ok(requests.Select(CollaborationRequestMapper.ToDto));
     }
 
-    [HttpPost("api/projects/{projectId:int}/collaboration-requests")]
+    [HttpPost("~/api/projects/{projectId:int}/collaboration-requests")]
     public async Task<ActionResult<CollaborationRequestDto>> CreateRequest(int projectId, CreateCollaborationRequestRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
@@ -81,16 +104,16 @@ public class CollaborationController : ControllerBase
 
         await _context.Entry(collaborationRequest).Reference(r => r.Requester).LoadAsync();
 
-        return CreatedAtAction(nameof(GetRequestsForProject), new { projectId }, ToDto(collaborationRequest));
+        return CreatedAtAction(nameof(GetRequestsForProject), new { projectId }, CollaborationRequestMapper.ToDto(collaborationRequest));
     }
 
-    [HttpPut("api/collaboration-requests/{id:int}/accept")]
+    [HttpPut("{id:int}/accept")]
     public async Task<IActionResult> AcceptRequest(int id) => await RespondToRequest(id, CollaborationStatus.Accepted);
 
-    [HttpPut("api/collaboration-requests/{id:int}/reject")]
+    [HttpPut("{id:int}/reject")]
     public async Task<IActionResult> RejectRequest(int id) => await RespondToRequest(id, CollaborationStatus.Rejected);
 
-    [HttpDelete("api/collaboration-requests/{id:int}")]
+    [HttpDelete("{id:int}")]
     public async Task<IActionResult> WithdrawRequest(int id)
     {
         var collaborationRequest = await _context.CollaborationRequests
@@ -105,6 +128,11 @@ public class CollaborationController : ControllerBase
         if (collaborationRequest.RequesterId != CurrentUserId)
         {
             return Forbid();
+        }
+
+        if (collaborationRequest.Status != CollaborationStatus.Pending)
+        {
+            return BadRequest("Only a pending request can be withdrawn.");
         }
 
         _context.CollaborationRequests.Remove(collaborationRequest);
@@ -123,7 +151,7 @@ public class CollaborationController : ControllerBase
             return NotFound();
         }
 
-        if (collaborationRequest.Project!.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(collaborationRequest.Project!, CurrentUserId))
         {
             return Forbid();
         }
@@ -138,16 +166,4 @@ public class CollaborationController : ControllerBase
         await _context.SaveChangesAsync();
         return NoContent();
     }
-
-    private static CollaborationRequestDto ToDto(CollaborationRequest request) => new()
-    {
-        Id = request.Id,
-        ProjectId = request.ProjectId,
-        RequesterId = request.RequesterId,
-        RequesterDisplayName = request.Requester?.DisplayName ?? string.Empty,
-        Message = request.Message,
-        Status = request.Status,
-        CreatedAt = request.CreatedAt,
-        RespondedAt = request.RespondedAt
-    };
 }

@@ -1,0 +1,144 @@
+using System.Net;
+using System.Net.Http.Json;
+using daamtavre.api.Data;
+using daamtavre.api.DTOs.Projects;
+using daamtavre.api.Models;
+using daamtavre.api.Models.Enums;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace daamtavre.api.Tests;
+
+/// <summary>Regression coverage for fix #1: ForkProject must only copy assets whose
+/// UploadStatus is Approved. Assets still Scanning (or Rejected) must never leak into a fork,
+/// since forks share FilePath with the source rather than duplicating files on disk - copying
+/// an unresolved-scan asset would let the fork serve a file the source project itself can't
+/// download yet (or ever, if it gets rejected).</summary>
+[Collection("Integration")]
+public class ProjectsControllerForkTests : IClassFixture<CustomWebApplicationFactory>
+{
+    private readonly CustomWebApplicationFactory _factory;
+    private readonly HttpClient _client;
+
+    public ProjectsControllerForkTests(CustomWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
+        });
+    }
+
+    private HttpRequestMessage NewAuthenticatedRequest(HttpMethod method, string url,
+        string accessTokenCookie, string antiforgeryCookie, string xsrfToken, object? body = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+        request.Headers.Add("Cookie", $"{accessTokenCookie}; {antiforgeryCookie}");
+        request.Headers.Add("X-XSRF-TOKEN", xsrfToken);
+        return request;
+    }
+
+    /// <summary>Seeds a published, open-for-remix source project with three assets in each
+    /// possible UploadStatus directly via the DbContext - bypassing the upload endpoint
+    /// (which would require a real file, virus scan job, etc.) since what's under test is
+    /// the fork copy logic, not the upload pipeline.</summary>
+    private async Task<int> SeedForkableProjectAsync(string ownerId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var project = new MusicProject
+        {
+            Title = "Source Project",
+            OwnerId = ownerId,
+            IsPublished = true,
+            IsOpenForRemix = true,
+        };
+        context.MusicProjects.Add(project);
+        await context.SaveChangesAsync();
+
+        context.ProjectAssets.AddRange(
+            new ProjectAsset
+            {
+                ProjectId = project.Id,
+                AssetType = AssetType.FullTrack,
+                FileName = "approved.mp3",
+                FilePath = $"projects/{project.Id}/approved.mp3",
+                ContentType = "audio/mpeg",
+                FileSizeBytes = 100,
+                UploadedById = ownerId,
+                UploadStatus = AssetUploadStatus.Approved,
+            },
+            new ProjectAsset
+            {
+                ProjectId = project.Id,
+                AssetType = AssetType.FullTrack,
+                FileName = "scanning.mp3",
+                FilePath = $"projects/{project.Id}/scanning.mp3",
+                ContentType = "audio/mpeg",
+                FileSizeBytes = 100,
+                UploadedById = ownerId,
+                UploadStatus = AssetUploadStatus.Scanning,
+            },
+            new ProjectAsset
+            {
+                ProjectId = project.Id,
+                AssetType = AssetType.FullTrack,
+                FileName = "rejected.mp3",
+                FilePath = $"projects/{project.Id}/rejected.mp3",
+                ContentType = "audio/mpeg",
+                FileSizeBytes = 100,
+                UploadedById = ownerId,
+                UploadStatus = AssetUploadStatus.Rejected,
+            });
+        await context.SaveChangesAsync();
+
+        return project.Id;
+    }
+
+    private async Task<string> RegisterUserAndGetIdAsync(string accessTokenCookie)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // The access_token cookie is a JWT; decode it to find the user id (sub claim) without
+        // adding a new endpoint just for this test.
+        var token = Uri.UnescapeDataString(accessTokenCookie.Split('=', 2)[1]);
+        var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token);
+        return jwt.Subject;
+    }
+
+    [Fact]
+    public async Task ForkProject_OnlyCopiesApprovedAssets()
+    {
+        var ownerCookies = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client);
+        var ownerId = await RegisterUserAndGetIdAsync(ownerCookies.AccessTokenCookie);
+        var sourceProjectId = await SeedForkableProjectAsync(ownerId);
+
+        var forkerCookies = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client);
+
+        var forkRequest = NewAuthenticatedRequest(HttpMethod.Post, $"/api/projects/{sourceProjectId}/fork",
+            forkerCookies.AccessTokenCookie, forkerCookies.AntiforgeryCookie, forkerCookies.XsrfToken,
+            new
+            {
+                Title = "My Fork",
+                Description = "A fork for testing",
+                DerivationType = DerivationType.Continuation
+            });
+
+        var response = await _client.SendAsync(forkRequest);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var fork = await response.Content.ReadFromJsonAsync<MusicProjectDetailDto>();
+        Assert.NotNull(fork);
+        Assert.Single(fork!.Assets);
+        Assert.Equal("approved.mp3", fork.Assets[0].FileName);
+        Assert.Equal(AssetUploadStatus.Approved, fork.Assets[0].UploadStatus);
+    }
+}

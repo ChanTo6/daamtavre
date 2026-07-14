@@ -12,8 +12,8 @@ using daamtavre.api.Data;
 namespace daamtavre.api.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260614130323_PublishingAndCommunity")]
-    partial class PublishingAndCommunity
+    [Migration("20260625152306_AddTrendingIndexesAndStringLengthConstraints")]
+    partial class AddTrendingIndexesAndStringLengthConstraints
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -167,7 +167,8 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Bio")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -178,7 +179,8 @@ namespace daamtavre.api.Migrations
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -262,9 +264,9 @@ namespace daamtavre.api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "Status");
 
-                    b.HasIndex("RequesterId");
+                    b.HasIndex("RequesterId", "Status");
 
                     b.ToTable("CollaborationRequests");
                 });
@@ -287,10 +289,12 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
+                        .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Genre")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<bool>("IsOpenForRemix")
                         .HasColumnType("bit");
@@ -299,7 +303,8 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("OriginalAuthorDisplayName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("OriginalAuthorId")
                         .HasColumnType("nvarchar(max)");
@@ -328,7 +333,8 @@ namespace daamtavre.api.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -337,7 +343,11 @@ namespace daamtavre.api.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.HasIndex("ParentProjectId");
+                    b.HasIndex("IsPublished", "AverageRating");
+
+                    b.HasIndex("IsPublished", "CreatedAt");
+
+                    b.HasIndex("ParentProjectId", "CreatedAt");
 
                     b.ToTable("MusicProjects");
                 });
@@ -369,12 +379,19 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("ProjectId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ProjectVersionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UploadStatus")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("UploadedAt")
@@ -389,6 +406,8 @@ namespace daamtavre.api.Migrations
                     b.HasIndex("ProjectId");
 
                     b.HasIndex("ProjectVersionId");
+
+                    b.HasIndex("UploadStatus");
 
                     b.HasIndex("UploadedById");
 
@@ -409,7 +428,8 @@ namespace daamtavre.api.Migrations
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -424,9 +444,11 @@ namespace daamtavre.api.Migrations
 
                     b.HasIndex("AuthorId");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("ParentCommentId");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "CreatedAt");
 
                     b.ToTable("ProjectComments");
                 });
@@ -459,6 +481,8 @@ namespace daamtavre.api.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("ProjectId", "CreatedAt");
+
                     b.HasIndex("ProjectId", "UserId")
                         .IsUnique();
 
@@ -481,14 +505,16 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<int>("ProjectId")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<int>("VersionNumber")
                         .HasColumnType("int");

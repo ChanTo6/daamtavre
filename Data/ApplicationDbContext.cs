@@ -109,5 +109,85 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ProjectRating>()
             .HasIndex(r => new { r.ProjectId, r.UserId })
             .IsUnique();
+
+        // EF only auto-indexes FK columns - these support the filter/sort columns the
+        // browse/trending/community endpoints actually query on, which previously had no
+        // index and would force a table scan as the catalog grows.
+        builder.Entity<MusicProject>()
+            .HasIndex(p => new { p.IsPublished, p.CreatedAt });
+
+        builder.Entity<MusicProject>()
+            .HasIndex(p => new { p.IsPublished, p.AverageRating });
+
+        builder.Entity<ProjectComment>()
+            .HasIndex(c => c.CreatedAt);
+
+        builder.Entity<ProjectAsset>()
+            .HasIndex(a => a.UploadStatus);
+
+        builder.Entity<CollaborationRequest>()
+            .HasIndex(c => new { c.ProjectId, c.Status });
+
+        builder.Entity<CollaborationRequest>()
+            .HasIndex(c => new { c.RequesterId, c.Status });
+
+        // CommunityController.GetTrending runs correlated COUNT subqueries against these three
+        // tables filtered by the FK plus a CreatedAt >= cutoff predicate - a bare FK index
+        // (already there from the relationship) can satisfy the equality half but still has to
+        // scan every row for that FK to apply the date filter. Composite indexes let SQL Server
+        // seek directly to the matching window instead.
+        builder.Entity<ProjectRating>()
+            .HasIndex(r => new { r.ProjectId, r.CreatedAt });
+
+        builder.Entity<ProjectComment>()
+            .HasIndex(c => new { c.ProjectId, c.CreatedAt });
+
+        builder.Entity<MusicProject>()
+            .HasIndex(p => new { p.ParentProjectId, p.CreatedAt });
+
+        // These mirror the [MaxLength]/[StringLength] limits already enforced at the DTO
+        // level (CreateMusicProjectRequest, UpdateMusicProjectRequest, ForkProjectRequest,
+        // CreateCommentRequest, UpdateProfileRequest, CreateProjectVersionRequest) - without
+        // a matching column constraint, the DB column is nvarchar(max) and anything bypassing
+        // model validation (a direct EF write, a future endpoint) could write unbounded text.
+        builder.Entity<MusicProject>()
+            .Property(p => p.Title)
+            .HasMaxLength(150);
+
+        builder.Entity<MusicProject>()
+            .Property(p => p.Description)
+            .HasMaxLength(5000);
+
+        builder.Entity<MusicProject>()
+            .Property(p => p.Genre)
+            .HasMaxLength(50);
+
+        builder.Entity<MusicProject>()
+            .Property(p => p.OriginalAuthorDisplayName)
+            .HasMaxLength(100);
+
+        builder.Entity<ProjectComment>()
+            .Property(c => c.Content)
+            .HasMaxLength(2000);
+
+        builder.Entity<ApplicationUser>()
+            .Property(u => u.DisplayName)
+            .HasMaxLength(100);
+
+        builder.Entity<ApplicationUser>()
+            .Property(u => u.Bio)
+            .HasMaxLength(1000);
+
+        builder.Entity<ProjectVersion>()
+            .Property(v => v.Title)
+            .HasMaxLength(150);
+
+        builder.Entity<ProjectVersion>()
+            .Property(v => v.Notes)
+            .HasMaxLength(1000);
+
+        builder.Entity<ProjectAsset>()
+            .Property(a => a.Notes)
+            .HasMaxLength(500);
     }
 }

@@ -8,6 +8,7 @@ public class CreateMusicProjectRequest
     [Required, MaxLength(150)]
     public string Title { get; set; } = string.Empty;
 
+    [MaxLength(5000)]
     public string? Description { get; set; }
 
     [MaxLength(50)]

@@ -12,8 +12,8 @@ using daamtavre.api.Data;
 namespace daamtavre.api.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260614125440_CollaborationFeatures")]
-    partial class CollaborationFeatures
+    [Migration("20260623084637_AddPerformanceIndexes")]
+    partial class AddPerformanceIndexes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -262,9 +262,9 @@ namespace daamtavre.api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "Status");
 
-                    b.HasIndex("RequesterId");
+                    b.HasIndex("RequesterId", "Status");
 
                     b.ToTable("CollaborationRequests");
                 });
@@ -276,6 +276,9 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("AverageRating")
+                        .HasColumnType("float");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -290,6 +293,9 @@ namespace daamtavre.api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsOpenForRemix")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
                     b.Property<string>("OriginalAuthorDisplayName")
@@ -311,6 +317,12 @@ namespace daamtavre.api.Migrations
                     b.Property<int>("ProjectType")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RatingsCount")
+                        .HasColumnType("int");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -326,6 +338,10 @@ namespace daamtavre.api.Migrations
                     b.HasIndex("OwnerId");
 
                     b.HasIndex("ParentProjectId");
+
+                    b.HasIndex("IsPublished", "AverageRating");
+
+                    b.HasIndex("IsPublished", "CreatedAt");
 
                     b.ToTable("MusicProjects");
                 });
@@ -365,6 +381,12 @@ namespace daamtavre.api.Migrations
                     b.Property<int?>("ProjectVersionId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UploadStatus")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("datetime2");
 
@@ -377,6 +399,8 @@ namespace daamtavre.api.Migrations
                     b.HasIndex("ProjectId");
 
                     b.HasIndex("ProjectVersionId");
+
+                    b.HasIndex("UploadStatus");
 
                     b.HasIndex("UploadedById");
 
@@ -412,11 +436,47 @@ namespace daamtavre.api.Migrations
 
                     b.HasIndex("AuthorId");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("ParentCommentId");
 
                     b.HasIndex("ProjectId");
 
                     b.ToTable("ProjectComments");
+                });
+
+            modelBuilder.Entity("daamtavre.api.Models.ProjectRating", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProjectId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ProjectRatings");
                 });
 
             modelBuilder.Entity("daamtavre.api.Models.ProjectVersion", b =>
@@ -594,6 +654,25 @@ namespace daamtavre.api.Migrations
                     b.Navigation("ParentComment");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("daamtavre.api.Models.ProjectRating", b =>
+                {
+                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("daamtavre.api.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("daamtavre.api.Models.ProjectVersion", b =>

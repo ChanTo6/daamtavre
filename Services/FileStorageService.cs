@@ -27,5 +27,26 @@ public class FileStorageService : IFileStorageService
         return (relativePath, file.Length);
     }
 
-    public string GetFullPath(string relativePath) => Path.Combine(_rootPath, relativePath);
+    public string GetFullPath(string relativePath)
+    {
+        var rootFullPath = Path.GetFullPath(_rootPath);
+        var resolvedPath = Path.GetFullPath(Path.Combine(rootFullPath, relativePath));
+
+        if (!resolvedPath.StartsWith(rootFullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+            resolvedPath != rootFullPath)
+        {
+            throw new UnauthorizedAccessException("Resolved file path escapes the storage root.");
+        }
+
+        return resolvedPath;
+    }
+
+    public void DeleteFile(string relativePath)
+    {
+        var fullPath = GetFullPath(relativePath);
+        if (File.Exists(fullPath))
+        {
+            File.Delete(fullPath);
+        }
+    }
 }

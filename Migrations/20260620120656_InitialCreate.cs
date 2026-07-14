@@ -172,7 +172,17 @@ namespace daamtavre.api.Migrations
                     Status = table.Column<int>(type: "int", nullable: false),
                     OwnerId = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    IsOpenForRemix = table.Column<bool>(type: "bit", nullable: false),
+                    IsPublished = table.Column<bool>(type: "bit", nullable: false),
+                    PublishedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    AverageRating = table.Column<double>(type: "float", nullable: false),
+                    RatingsCount = table.Column<int>(type: "int", nullable: false),
+                    ParentProjectId = table.Column<int>(type: "int", nullable: true),
+                    DerivationType = table.Column<int>(type: "int", nullable: true),
+                    OriginalProjectId = table.Column<int>(type: "int", nullable: true),
+                    OriginalAuthorId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    OriginalAuthorDisplayName = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -183,6 +193,12 @@ namespace daamtavre.api.Migrations
                         principalTable: "AspNetUsers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_MusicProjects_MusicProjects_ParentProjectId",
+                        column: x => x.ParentProjectId,
+                        principalTable: "MusicProjects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -216,39 +232,6 @@ namespace daamtavre.api.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProjectAssets",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    ProjectId = table.Column<int>(type: "int", nullable: false),
-                    AssetType = table.Column<int>(type: "int", nullable: false),
-                    FileName = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    FilePath = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ContentType = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    FileSizeBytes = table.Column<long>(type: "bigint", nullable: false),
-                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    UploadedById = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    UploadedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProjectAssets", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProjectAssets_AspNetUsers_UploadedById",
-                        column: x => x.UploadedById,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_ProjectAssets_MusicProjects_ProjectId",
-                        column: x => x.ProjectId,
-                        principalTable: "MusicProjects",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ProjectComments",
                 columns: table => new
                 {
@@ -257,7 +240,8 @@ namespace daamtavre.api.Migrations
                     ProjectId = table.Column<int>(type: "int", nullable: false),
                     AuthorId = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ParentCommentId = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -274,6 +258,111 @@ namespace daamtavre.api.Migrations
                         principalTable: "MusicProjects",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ProjectComments_ProjectComments_ParentCommentId",
+                        column: x => x.ParentCommentId,
+                        principalTable: "ProjectComments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProjectRatings",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ProjectId = table.Column<int>(type: "int", nullable: false),
+                    UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    Score = table.Column<int>(type: "int", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProjectRatings", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProjectRatings_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectRatings_MusicProjects_ProjectId",
+                        column: x => x.ProjectId,
+                        principalTable: "MusicProjects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProjectVersions",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ProjectId = table.Column<int>(type: "int", nullable: false),
+                    VersionNumber = table.Column<int>(type: "int", nullable: false),
+                    Title = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    CreatedById = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProjectVersions", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProjectVersions_AspNetUsers_CreatedById",
+                        column: x => x.CreatedById,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectVersions_MusicProjects_ProjectId",
+                        column: x => x.ProjectId,
+                        principalTable: "MusicProjects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProjectAssets",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ProjectId = table.Column<int>(type: "int", nullable: false),
+                    AssetType = table.Column<int>(type: "int", nullable: false),
+                    FileName = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    FilePath = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ContentType = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    FileSizeBytes = table.Column<long>(type: "bigint", nullable: false),
+                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    UploadedById = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    UploadedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ProjectVersionId = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProjectAssets", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProjectAssets_AspNetUsers_UploadedById",
+                        column: x => x.UploadedById,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectAssets_MusicProjects_ProjectId",
+                        column: x => x.ProjectId,
+                        principalTable: "MusicProjects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ProjectAssets_ProjectVersions_ProjectVersionId",
+                        column: x => x.ProjectVersionId,
+                        principalTable: "ProjectVersions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
@@ -331,9 +420,19 @@ namespace daamtavre.api.Migrations
                 column: "OwnerId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_MusicProjects_ParentProjectId",
+                table: "MusicProjects",
+                column: "ParentProjectId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ProjectAssets_ProjectId",
                 table: "ProjectAssets",
                 column: "ProjectId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectAssets_ProjectVersionId",
+                table: "ProjectAssets",
+                column: "ProjectVersionId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ProjectAssets_UploadedById",
@@ -346,8 +445,34 @@ namespace daamtavre.api.Migrations
                 column: "AuthorId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_ProjectComments_ParentCommentId",
+                table: "ProjectComments",
+                column: "ParentCommentId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ProjectComments_ProjectId",
                 table: "ProjectComments",
+                column: "ProjectId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectRatings_ProjectId_UserId",
+                table: "ProjectRatings",
+                columns: new[] { "ProjectId", "UserId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectRatings_UserId",
+                table: "ProjectRatings",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectVersions_CreatedById",
+                table: "ProjectVersions",
+                column: "CreatedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectVersions_ProjectId",
+                table: "ProjectVersions",
                 column: "ProjectId");
         }
 
@@ -379,7 +504,13 @@ namespace daamtavre.api.Migrations
                 name: "ProjectComments");
 
             migrationBuilder.DropTable(
+                name: "ProjectRatings");
+
+            migrationBuilder.DropTable(
                 name: "AspNetRoles");
+
+            migrationBuilder.DropTable(
+                name: "ProjectVersions");
 
             migrationBuilder.DropTable(
                 name: "MusicProjects");

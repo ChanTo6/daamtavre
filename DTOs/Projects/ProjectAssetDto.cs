@@ -14,4 +14,6 @@ public class ProjectAssetDto
     public string UploadedById { get; set; } = string.Empty;
     public string UploadedByDisplayName { get; set; } = string.Empty;
     public DateTime UploadedAt { get; set; }
+    public AssetUploadStatus UploadStatus { get; set; }
+    public string? RejectionReason { get; set; }
 }

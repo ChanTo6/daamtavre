@@ -21,6 +21,11 @@ public class ProjectAsset
 
     public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Lifecycle state of the background virus scan. Existing rows created before this
+    /// feature shipped are backfilled to Approved since they were never scanned but are already in use.</summary>
+    public AssetUploadStatus UploadStatus { get; set; } = AssetUploadStatus.Approved;
+    public string? RejectionReason { get; set; }
+
     // The version this asset was tagged into, if any (null = not yet part of a version).
     public int? ProjectVersionId { get; set; }
     public ProjectVersion? ProjectVersion { get; set; }

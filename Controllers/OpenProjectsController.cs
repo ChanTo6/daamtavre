@@ -1,4 +1,5 @@
 using daamtavre.api.Data;
+using daamtavre.api.DTOs.Common;
 using daamtavre.api.DTOs.Projects;
 using daamtavre.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -20,9 +21,12 @@ public class OpenProjectsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<MusicProjectSummaryDto>>> GetOpenProjects(
+    public async Task<ActionResult<PagedResult<MusicProjectSummaryDto>>> GetOpenProjects(
         [FromQuery] ProjectType? projectType,
-        [FromQuery] string? genre)
+        [FromQuery] string? genre,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12)
     {
         var query = _context.MusicProjects
             .Include(p => p.Owner)
@@ -39,10 +43,22 @@ public class OpenProjectsController : ControllerBase
             query = query.Where(p => p.Genre == genre);
         }
 
-        var projects = await query
-            .OrderByDescending(p => p.CreatedAt)
-            .ToListAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.ToLower();
+            query = query.Where(p =>
+                p.Title.ToLower().Contains(s) ||
+                (p.Genre != null && p.Genre.ToLower().Contains(s)) ||
+                (p.Description != null && p.Description.ToLower().Contains(s)) ||
+                p.Owner!.DisplayName.ToLower().Contains(s));
+        }
 
-        return Ok(projects.Select(ProjectMapper.ToSummaryDto));
+        var paged = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ToPagedResultAsync(page, pageSize);
+
+        return Ok(PagedResult<MusicProjectSummaryDto>.Create(
+            paged.Items.Select(ProjectMapper.ToSummaryDto).ToList(),
+            paged.TotalCount, paged.Page, paged.PageSize));
     }
 }

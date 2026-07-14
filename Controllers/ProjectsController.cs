@@ -1,7 +1,8 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
+using daamtavre.api.DTOs.Common;
 using daamtavre.api.DTOs.Contributors;
 using daamtavre.api.DTOs.Projects;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models;
 using daamtavre.api.Models.Enums;
 using daamtavre.api.Services;
@@ -17,23 +18,37 @@ public class ProjectsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
+    private readonly IProjectAccessService _access;
+    private readonly IProjectContributorsService _contributors;
+    private readonly ILogger<ProjectsController> _logger;
 
-    public ProjectsController(ApplicationDbContext context, IFileStorageService fileStorageService)
+    public ProjectsController(
+        ApplicationDbContext context,
+        IFileStorageService fileStorageService,
+        IProjectAccessService access,
+        IProjectContributorsService contributors,
+        ILogger<ProjectsController> logger)
     {
         _context = context;
         _fileStorageService = fileStorageService;
+        _access = access;
+        _contributors = contributors;
+        _logger = logger;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private string? CurrentUserIdOrNull => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private string CurrentUserId => User.GetUserId();
+    private string? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<List<MusicProjectSummaryDto>>> GetProjects(
+    public async Task<ActionResult<PagedResult<MusicProjectSummaryDto>>> GetProjects(
         [FromQuery] ProjectStatus? status,
         [FromQuery] ProjectType? projectType,
         [FromQuery] string? genre,
-        [FromQuery] bool? mine)
+        [FromQuery] bool? mine,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12)
     {
         var userId = CurrentUserIdOrNull;
 
@@ -72,11 +87,23 @@ public class ProjectsController : ControllerBase
             query = query.Where(p => p.Genre == genre);
         }
 
-        var projects = await query
-            .OrderByDescending(p => p.CreatedAt)
-            .ToListAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.ToLower();
+            query = query.Where(p =>
+                p.Title.ToLower().Contains(s) ||
+                (p.Genre != null && p.Genre.ToLower().Contains(s)) ||
+                (p.Description != null && p.Description.ToLower().Contains(s)) ||
+                p.Owner!.DisplayName.ToLower().Contains(s));
+        }
 
-        return Ok(projects.Select(ProjectMapper.ToSummaryDto));
+        var paged = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ToPagedResultAsync(page, pageSize);
+
+        return Ok(PagedResult<MusicProjectSummaryDto>.Create(
+            paged.Items.Select(ProjectMapper.ToSummaryDto).ToList(),
+            paged.TotalCount, paged.Page, paged.PageSize));
     }
 
     [HttpGet("{id:int}")]
@@ -94,7 +121,7 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        if (!await CanViewAsync(project))
+        if (!await _access.CanViewAsync(project, CurrentUserIdOrNull))
         {
             return NotFound();
         }
@@ -138,56 +165,14 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        var acceptedCollaborators = await _context.CollaborationRequests
-            .Include(r => r.Requester)
-            .Where(r => r.ProjectId == id && r.Status == CollaborationStatus.Accepted)
-            .ToListAsync();
-
-        var contributors = new List<ContributorDto>
+        if (!await _access.CanViewAsync(project, CurrentUserIdOrNull))
         {
-            new()
-            {
-                UserId = project.OwnerId,
-                DisplayName = project.Owner?.DisplayName ?? string.Empty,
-                Role = ContributorRole.Owner,
-                ContributingSince = project.CreatedAt
-            }
-        };
-
-        contributors.AddRange(acceptedCollaborators.Select(r => new ContributorDto
-        {
-            UserId = r.RequesterId,
-            DisplayName = r.Requester?.DisplayName ?? string.Empty,
-            Role = ContributorRole.Collaborator,
-            ContributingSince = r.RespondedAt ?? r.CreatedAt
-        }));
-
-        var assetCounts = await _context.ProjectAssets
-            .Where(a => a.ProjectId == id)
-            .GroupBy(a => a.UploadedById)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.UserId, g => g.Count);
-
-        var versionCounts = await _context.ProjectVersions
-            .Where(v => v.ProjectId == id)
-            .GroupBy(v => v.CreatedById)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.UserId, g => g.Count);
-
-        var commentCounts = await _context.ProjectComments
-            .Where(c => c.ProjectId == id)
-            .GroupBy(c => c.AuthorId)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.UserId, g => g.Count);
-
-        foreach (var contributor in contributors)
-        {
-            contributor.AssetsUploaded = assetCounts.GetValueOrDefault(contributor.UserId);
-            contributor.VersionsCreated = versionCounts.GetValueOrDefault(contributor.UserId);
-            contributor.CommentsCount = commentCounts.GetValueOrDefault(contributor.UserId);
+            return NotFound();
         }
 
-        return Ok(contributors.OrderBy(c => c.Role).ThenBy(c => c.ContributingSince));
+        var contributors = await _contributors.GetContributorsAsync(project);
+
+        return Ok(contributors);
     }
 
     [HttpPost]
@@ -245,7 +230,12 @@ public class ProjectsController : ControllerBase
             OriginalAuthorDisplayName = source.OriginalAuthorDisplayName ?? source.Owner?.DisplayName ?? string.Empty
         };
 
-        foreach (var asset in source.Assets)
+        // Forks share FilePath with the source rather than duplicating files on disk (see
+        // DeleteProject's "stillReferenced" check), so only assets that have actually cleared
+        // the virus scan may be copied into the fork - copying a Scanning or Rejected asset
+        // would let the fork serve a file that was never (or never will be) approved on the
+        // source project.
+        foreach (var asset in source.Assets.Where(a => a.UploadStatus == AssetUploadStatus.Approved))
         {
             fork.Assets.Add(new ProjectAsset
             {
@@ -256,7 +246,8 @@ public class ProjectsController : ControllerBase
                 FileSizeBytes = asset.FileSizeBytes,
                 Notes = asset.Notes,
                 UploadedById = asset.UploadedById,
-                UploadedAt = asset.UploadedAt
+                UploadedAt = asset.UploadedAt,
+                UploadStatus = AssetUploadStatus.Approved
             });
         }
 
@@ -283,7 +274,7 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        if (project.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -310,7 +301,7 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        if (project.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -321,6 +312,7 @@ public class ProjectsController : ControllerBase
             project.PublishedAt = DateTime.UtcNow;
             project.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+            _logger.LogInformation("Project {ProjectId} published by {UserId}", id, CurrentUserId);
         }
 
         return NoContent();
@@ -336,7 +328,7 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        if (project.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -347,6 +339,7 @@ public class ProjectsController : ControllerBase
             project.PublishedAt = null;
             project.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+            _logger.LogInformation("Project {ProjectId} unpublished by {UserId}", id, CurrentUserId);
         }
 
         return NoContent();
@@ -356,13 +349,15 @@ public class ProjectsController : ControllerBase
     [Authorize]
     public async Task<IActionResult> DeleteProject(int id)
     {
-        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == id);
+        var project = await _context.MusicProjects
+            .Include(p => p.Assets)
+            .FirstOrDefaultAsync(p => p.Id == id);
         if (project is null)
         {
             return NotFound();
         }
 
-        if (project.OwnerId != CurrentUserId)
+        if (!_access.IsOwner(project, CurrentUserId))
         {
             return Forbid();
         }
@@ -373,106 +368,27 @@ public class ProjectsController : ControllerBase
             return BadRequest("This project cannot be deleted because other users have forked it.");
         }
 
+        // Capture file paths before the cascade delete removes the rows, since Assets won't
+        // be queryable afterward - the DB rows go via cascade, but the physical files don't.
+        var filePaths = project.Assets.Select(a => a.FilePath).ToList();
+
         _context.MusicProjects.Remove(project);
         await _context.SaveChangesAsync();
+        _logger.LogInformation("Project {ProjectId} deleted by {UserId}", id, CurrentUserId);
+
+        foreach (var filePath in filePaths)
+        {
+            // Forking copies the FilePath verbatim rather than duplicating the file on disk,
+            // so another project's asset row may still point at this same path - only delete
+            // once nothing references it anymore.
+            var stillReferenced = await _context.ProjectAssets.AnyAsync(a => a.FilePath == filePath);
+            if (!stillReferenced)
+            {
+                _fileStorageService.DeleteFile(filePath);
+            }
+        }
+
         return NoContent();
     }
 
-    [HttpPost("{id:int}/assets")]
-    [Authorize]
-    [RequestSizeLimit(100_000_000)]
-    public async Task<ActionResult<ProjectAssetDto>> UploadAsset(int id, [FromForm] UploadAssetRequest request)
-    {
-        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == id);
-        if (project is null)
-        {
-            return NotFound();
-        }
-
-        if (!await IsContributorAsync(project))
-        {
-            return Forbid();
-        }
-
-        if (request.File is null || request.File.Length == 0)
-        {
-            return BadRequest("A file must be provided.");
-        }
-
-        var (filePath, fileSize) = await _fileStorageService.SaveFileAsync(request.File, $"projects/{id}");
-
-        var asset = new ProjectAsset
-        {
-            ProjectId = id,
-            AssetType = request.AssetType,
-            FileName = request.File.FileName,
-            FilePath = filePath,
-            ContentType = request.File.ContentType,
-            FileSizeBytes = fileSize,
-            Notes = request.Notes,
-            UploadedById = CurrentUserId
-        };
-
-        _context.ProjectAssets.Add(asset);
-        project.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
-
-        await _context.Entry(asset).Reference(a => a.UploadedBy).LoadAsync();
-
-        return CreatedAtAction(nameof(GetProject), new { id }, ProjectMapper.ToAssetDto(asset));
-    }
-
-    [HttpGet("{projectId:int}/assets/{assetId:int}/download")]
-    [AllowAnonymous]
-    public async Task<IActionResult> DownloadAsset(int projectId, int assetId)
-    {
-        var asset = await _context.ProjectAssets
-            .FirstOrDefaultAsync(a => a.Id == assetId && a.ProjectId == projectId);
-
-        if (asset is null)
-        {
-            return NotFound();
-        }
-
-        var fullPath = _fileStorageService.GetFullPath(asset.FilePath);
-        if (!System.IO.File.Exists(fullPath))
-        {
-            return NotFound();
-        }
-
-        return PhysicalFile(fullPath, string.IsNullOrEmpty(asset.ContentType) ? "application/octet-stream" : asset.ContentType, asset.FileName);
-    }
-
-    private async Task<bool> IsContributorAsync(MusicProject project)
-    {
-        if (project.OwnerId == CurrentUserId)
-        {
-            return true;
-        }
-
-        return await _context.CollaborationRequests.AnyAsync(r =>
-            r.ProjectId == project.Id && r.RequesterId == CurrentUserId && r.Status == CollaborationStatus.Accepted);
-    }
-
-    private async Task<bool> CanViewAsync(MusicProject project)
-    {
-        if (project.IsPublished)
-        {
-            return true;
-        }
-
-        var userId = CurrentUserIdOrNull;
-        if (userId is null)
-        {
-            return false;
-        }
-
-        if (project.OwnerId == userId)
-        {
-            return true;
-        }
-
-        return await _context.CollaborationRequests.AnyAsync(r =>
-            r.ProjectId == project.Id && r.RequesterId == userId && r.Status == CollaborationStatus.Accepted);
-    }
 }

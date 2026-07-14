@@ -1,7 +1,7 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Profiles;
 using daamtavre.api.DTOs.Projects;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,8 +20,8 @@ public class ProfilesController : ControllerBase
         _context = context;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private string? CurrentUserIdOrNull => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private string CurrentUserId => User.GetUserId();
+    private string? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     [HttpGet("me")]
     [Authorize]
@@ -48,6 +48,12 @@ public class ProfilesController : ControllerBase
         return NoContent();
     }
 
+    // Profile project/collaboration lists are a preview, not a full browse experience - a
+    // prolific user's full history isn't needed here and was previously loaded into memory
+    // in its entirety just to compute counts. Stats are now aggregate SQL queries and the
+    // displayed lists are capped instead of unbounded.
+    private const int ProfileListLimit = 50;
+
     private async Task<ActionResult<ProfileDto>> BuildProfileAsync(string userId)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -58,39 +64,43 @@ public class ProfilesController : ControllerBase
 
         var isSelf = CurrentUserIdOrNull == userId;
 
-        var ownedProjects = await _context.MusicProjects
+        var ownedQuery = _context.MusicProjects.Where(p => p.OwnerId == userId);
+        var visibleOwnedQuery = isSelf ? ownedQuery : ownedQuery.Where(p => p.IsPublished);
+
+        var visibleOwned = await visibleOwnedQuery
             .Include(p => p.Owner)
             .Include(p => p.ParentProject)
-            .Where(p => p.OwnerId == userId)
             .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(ProfileListLimit)
             .ToListAsync();
 
-        var visibleOwned = isSelf ? ownedProjects : ownedProjects.Where(p => p.IsPublished).ToList();
-
-        var collaboratingProjectIds = await _context.CollaborationRequests
+        var collaboratingProjectIdsQuery = _context.CollaborationRequests
             .Where(r => r.RequesterId == userId && r.Status == CollaborationStatus.Accepted)
             .Select(r => r.ProjectId)
-            .ToListAsync();
+            .Distinct();
 
-        var collaborations = await _context.MusicProjects
+        var collaborationsQuery = _context.MusicProjects.Where(p => collaboratingProjectIdsQuery.Contains(p.Id));
+        var visibleCollaborationsQuery = isSelf ? collaborationsQuery : collaborationsQuery.Where(p => p.IsPublished);
+
+        var visibleCollaborations = await visibleCollaborationsQuery
             .Include(p => p.Owner)
             .Include(p => p.ParentProject)
-            .Where(p => collaboratingProjectIds.Contains(p.Id))
             .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(ProfileListLimit)
             .ToListAsync();
 
-        var visibleCollaborations = isSelf ? collaborations : collaborations.Where(p => p.IsPublished).ToList();
-
+        var projectsOwnedCount = await ownedQuery.CountAsync();
+        var projectsPublishedCount = await ownedQuery.CountAsync(p => p.IsPublished);
+        var collaborationsCount = await collaboratingProjectIdsQuery.CountAsync();
         var forksReceived = await _context.MusicProjects.CountAsync(p => p.OriginalAuthorId == userId);
 
-        double? averageRatingReceived = null;
-        var ratedProjects = ownedProjects.Where(p => p.RatingsCount > 0).ToList();
-        if (ratedProjects.Count > 0)
-        {
-            var totalRatings = ratedProjects.Sum(p => p.RatingsCount);
-            var weightedSum = ratedProjects.Sum(p => p.AverageRating * p.RatingsCount);
-            averageRatingReceived = weightedSum / totalRatings;
-        }
+        var ratedOwnedQuery = ownedQuery.Where(p => p.RatingsCount > 0);
+        var totalRatings = await ratedOwnedQuery.SumAsync(p => (int?)p.RatingsCount) ?? 0;
+        double? averageRatingReceived = totalRatings > 0
+            ? await ratedOwnedQuery.SumAsync(p => p.AverageRating * p.RatingsCount) / totalRatings
+            : null;
 
         return Ok(new ProfileDto
         {
@@ -100,9 +110,9 @@ public class ProfilesController : ControllerBase
             MemberSince = user.CreatedAt,
             Stats = new ProfileStatsDto
             {
-                ProjectsOwned = ownedProjects.Count,
-                ProjectsPublished = ownedProjects.Count(p => p.IsPublished),
-                CollaborationsCount = collaborations.Count,
+                ProjectsOwned = projectsOwnedCount,
+                ProjectsPublished = projectsPublishedCount,
+                CollaborationsCount = collaborationsCount,
                 ForksReceived = forksReceived,
                 AverageRatingReceived = averageRatingReceived
             },

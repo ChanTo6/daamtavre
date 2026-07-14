@@ -1,7 +1,8 @@
-using System.Security.Claims;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Comments;
+using daamtavre.api.Extensions;
 using daamtavre.api.Models;
+using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,20 +14,23 @@ namespace daamtavre.api.Controllers;
 public class CommentsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IProjectAccessService _access;
 
-    public CommentsController(ApplicationDbContext context)
+    public CommentsController(ApplicationDbContext context, IProjectAccessService access)
     {
         _context = context;
+        _access = access;
     }
 
-    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string CurrentUserId => User.GetUserId();
+    private string? CurrentUserIdOrNull => User.GetUserIdOrNull();
 
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<List<CommentDto>>> GetComments(int projectId)
     {
-        var projectExists = await _context.MusicProjects.AnyAsync(p => p.Id == projectId);
-        if (!projectExists)
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserIdOrNull))
         {
             return NotFound();
         }
@@ -37,7 +41,7 @@ public class CommentsController : ControllerBase
             .OrderBy(c => c.CreatedAt)
             .ToListAsync();
 
-        var dtosById = comments.ToDictionary(c => c.Id, ToDto);
+        var dtosById = comments.ToDictionary(c => c.Id, CommentMapper.ToDto);
         var roots = new List<CommentDto>();
 
         foreach (var comment in comments)
@@ -60,8 +64,8 @@ public class CommentsController : ControllerBase
     [Authorize]
     public async Task<ActionResult<CommentDto>> AddComment(int projectId, CreateCommentRequest request)
     {
-        var projectExists = await _context.MusicProjects.AnyAsync(p => p.Id == projectId);
-        if (!projectExists)
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserId))
         {
             return NotFound();
         }
@@ -90,7 +94,7 @@ public class CommentsController : ControllerBase
 
         await _context.Entry(comment).Reference(c => c.Author).LoadAsync();
 
-        return CreatedAtAction(nameof(GetComments), new { projectId }, ToDto(comment));
+        return CreatedAtAction(nameof(GetComments), new { projectId }, CommentMapper.ToDto(comment));
     }
 
     [HttpDelete("{commentId:int}")]
@@ -120,15 +124,4 @@ public class CommentsController : ControllerBase
         await _context.SaveChangesAsync();
         return NoContent();
     }
-
-    private static CommentDto ToDto(ProjectComment comment) => new()
-    {
-        Id = comment.Id,
-        ProjectId = comment.ProjectId,
-        AuthorId = comment.AuthorId,
-        AuthorDisplayName = comment.Author?.DisplayName ?? string.Empty,
-        Content = comment.Content,
-        CreatedAt = comment.CreatedAt,
-        ParentCommentId = comment.ParentCommentId
-    };
 }
