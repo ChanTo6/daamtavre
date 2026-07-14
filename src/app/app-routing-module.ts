@@ -34,6 +34,14 @@ const routes: Routes = [
     loadChildren: () =>
       import('./features/collaboration/collaboration-module').then((m) => m.CollaborationModule),
   },
+  {
+    path: 'search',
+    loadChildren: () => import('./features/search/search-module').then((m) => m.SearchModule),
+  },
+  {
+    path: 'uploads',
+    loadChildren: () => import('./features/uploads/uploads-module').then((m) => m.UploadsModule),
+  },
   { path: '', redirectTo: 'open-projects', pathMatch: 'full' },
   { path: '**', redirectTo: 'open-projects' },
 ];

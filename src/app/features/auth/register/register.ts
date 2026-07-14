@@ -1,8 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth';
+
+function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const password = control.get('password')?.value;
+  const confirmPassword = control.get('confirmPassword')?.value;
+  return password === confirmPassword ? null : { passwordMismatch: true };
+}
 
 @Component({
   selector: 'app-register',
@@ -15,11 +21,15 @@ export class Register {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly form = this.fb.nonNullable.group({
-    displayName: ['', [Validators.required]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      displayName: ['', [Validators.required, Validators.maxLength(100)]],
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
+      confirmPassword: ['', [Validators.required]],
+    },
+    { validators: passwordsMatchValidator },
+  );
 
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -33,7 +43,9 @@ export class Register {
     this.submitting.set(true);
     this.errorMessage.set(null);
 
-    this.authService.register(this.form.getRawValue()).subscribe({
+    const { displayName, email, password } = this.form.getRawValue();
+
+    this.authService.register({ displayName, email, password }).subscribe({
       next: () => {
         this.router.navigateByUrl('/dashboard');
       },

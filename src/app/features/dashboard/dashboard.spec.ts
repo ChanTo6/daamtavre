@@ -1,17 +1,14 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture } from '@angular/core/testing';
 
 import { Dashboard } from './dashboard';
+import { configureComponentTestBed } from '../../core/testing/component-test-bed';
 
 describe('Dashboard', () => {
   let component: Dashboard;
   let fixture: ComponentFixture<Dashboard>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [Dashboard],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(Dashboard);
+    fixture = await configureComponentTestBed(Dashboard);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

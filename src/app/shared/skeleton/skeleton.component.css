@@ -1,0 +1,10 @@
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.skel-line { border-radius: var(--radius-sm); margin-bottom: var(--space-2); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%); background-size: 800px 100%; animation: shimmer 1.4s infinite; }
+.skel-line.wide { height: 18px; width: 80%; }
+.skel-line.medium { height: 14px; width: 60%; }
+.skel-line.narrow { height: 12px; width: 40%; }
+.skel-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4); margin-bottom: var(--space-2); }
+.skeleton-wrapper.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.skeleton-wrapper.list { display: flex; flex-direction: column; gap: var(--space-3); }
+.skeleton-wrapper.detail .skel-card { margin-bottom: var(--space-4); }
+.skeleton-wrapper.detail .skel-line.wide { height: 28px; width: 60%; margin-bottom: var(--space-4); }

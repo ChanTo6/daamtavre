@@ -1,12 +1,12 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { TokenStorage } from '../services/token-storage';
+import { AuthService } from '../services/auth';
 
 export const guestGuard: CanActivateFn = () => {
-  const tokenStorage = inject(TokenStorage);
+  const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (!tokenStorage.hasToken()) {
+  if (!authService.isAuthenticated()) {
     return true;
   }
 

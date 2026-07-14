@@ -7,7 +7,7 @@
       <input type="text" formControlName="displayName" autocomplete="name" />
     </label>
     @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
-      <p class="field-error">Display name is required.</p>
+      <p class="field-error">Display name is required and must be at most 100 characters.</p>
     }
 
     <label>
@@ -23,7 +23,18 @@
       <input type="password" formControlName="password" autocomplete="new-password" />
     </label>
     @if (form.controls.password.touched && form.controls.password.invalid) {
-      <p class="field-error">Password must be at least 6 characters.</p>
+      <p class="field-error">Password must be at least 8 characters.</p>
+    }
+
+    <label>
+      Confirm password
+      <input type="password" formControlName="confirmPassword" autocomplete="new-password" />
+    </label>
+    @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.invalid) {
+      <p class="field-error">Please confirm your password.</p>
+    }
+    @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch') && form.controls.confirmPassword.valid) {
+      <p class="field-error">Passwords do not match.</p>
     }
 
     @if (errorMessage()) {

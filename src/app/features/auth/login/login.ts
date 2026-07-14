@@ -35,7 +35,8 @@ export class Login {
 
     this.authService.login(this.form.getRawValue()).subscribe({
       next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
+        const raw = this.route.snapshot.queryParamMap.get('returnUrl');
+        const returnUrl = raw && /^\/(?![/\\])/.test(raw) ? raw : '/dashboard';
         this.router.navigateByUrl(returnUrl);
       },
       error: (err: HttpErrorResponse) => {

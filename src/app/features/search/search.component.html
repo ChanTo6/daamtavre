@@ -1,0 +1,81 @@
+<div class="page">
+  <div class="search-header">
+    <h1>Search Results</h1>
+    @if (query()) {
+      <p class="search-query">Showing results for "<strong>{{ query() }}</strong>"</p>
+    }
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn" [class.active]="activeTab() === 'projects'" (click)="activeTab.set('projects')">
+      Projects ({{ projects().length }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab() === 'open'" (click)="activeTab.set('open')">
+      Open Projects ({{ openProjects().length }})
+    </button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton type="card-grid" [count]="6" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else {
+    @if (activeTab() === 'projects') {
+      @if (projects().length === 0) {
+        <app-empty-state icon="🔍" title="No projects found"
+          [subtitle]="query() ? 'Try a different search term' : 'No projects available'" />
+      } @else {
+        <div class="project-grid">
+          @for (p of projects(); track p.id) {
+            <a [routerLink]="['/projects', p.id]" class="project-card">
+              <div class="card-header">
+                <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+                @if (p.isOpenForRemix) { <span class="remix-badge">Open for Remix</span> }
+              </div>
+              <h3 class="card-title">{{ p.title }}</h3>
+              @if (p.description) { <p class="card-desc">{{ p.description }}</p> }
+              <div class="card-meta">
+                <span class="owner">by {{ p.ownerDisplayName }}</span>
+                @if (p.genre) { <span class="genre">{{ p.genre }}</span> }
+              </div>
+              @if (p.ratingsCount > 0) {
+                <div class="card-rating">
+                  <span class="stars">
+                    @for (s of stars(p.averageRating); track $index) {
+                      <span [class.filled]="s.filled">★</span>
+                    }
+                  </span>
+                  <span class="rating-count">({{ p.ratingsCount }})</span>
+                </div>
+              }
+            </a>
+          }
+        </div>
+      }
+    }
+
+    @if (activeTab() === 'open') {
+      @if (openProjects().length === 0) {
+        <app-empty-state icon="🎵" title="No open projects found"
+          [subtitle]="query() ? 'Try a different search term' : 'No open projects available'" />
+      } @else {
+        <div class="project-grid">
+          @for (p of openProjects(); track p.id) {
+            <a [routerLink]="['/projects', p.id]" class="project-card">
+              <div class="card-header">
+                <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+                <span class="remix-badge">Open for Remix</span>
+              </div>
+              <h3 class="card-title">{{ p.title }}</h3>
+              @if (p.description) { <p class="card-desc">{{ p.description }}</p> }
+              <div class="card-meta">
+                <span class="owner">by {{ p.ownerDisplayName }}</span>
+                @if (p.genre) { <span class="genre">{{ p.genre }}</span> }
+              </div>
+            </a>
+          }
+        </div>
+      }
+    }
+  }
+</div>

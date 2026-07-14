@@ -1,0 +1,37 @@
+<div class="page">
+  <h1>My Uploads</h1>
+
+  @if (loading()) {
+    <app-skeleton type="list" [count]="4" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (projects().length === 0) {
+    <app-empty-state icon="📁" title="No uploads yet" subtitle="Files you upload to your projects will show up here with their scan status." />
+  } @else {
+    <div class="upload-list">
+      @for (u of paginatedItems; track u.id) {
+        <a class="upload-row" [routerLink]="['/projects', u.projectId]">
+          <div class="row-main">
+            <span class="row-file">{{ u.fileName }}</span>
+            <span class="row-project">{{ u.projectTitle }}</span>
+          </div>
+          <div class="row-meta">
+            <span class="type-badge">{{ assetTypeLabels[u.assetType] }}</span>
+            <span class="size">{{ formatSize(u.fileSizeBytes) }}</span>
+            <span class="status-badge"
+              [class.scanning]="u.uploadStatus === AssetUploadStatus.Scanning"
+              [class.approved]="u.uploadStatus === AssetUploadStatus.Approved"
+              [class.rejected]="u.uploadStatus === AssetUploadStatus.Rejected">
+              {{ u.uploadStatus === AssetUploadStatus.Scanning ? 'Scanning…' : uploadStatusLabels[u.uploadStatus] }}
+            </span>
+          </div>
+          @if (u.uploadStatus === AssetUploadStatus.Rejected && u.rejectionReason) {
+            <p class="rejection-reason">{{ u.rejectionReason }}</p>
+          }
+        </a>
+      }
+    </div>
+    <app-pagination [totalItems]="totalCount" [pageSize]="pageSize"
+      [currentPage]="currentPage" (pageChange)="onPageChange($event)" />
+  }
+</div>

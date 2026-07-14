@@ -1,17 +1,14 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture } from '@angular/core/testing';
 
 import { Collaboration } from './collaboration';
+import { configureComponentTestBed } from '../../core/testing/component-test-bed';
 
 describe('Collaboration', () => {
   let component: Collaboration;
   let fixture: ComponentFixture<Collaboration>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [Collaboration],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(Collaboration);
+    fixture = await configureComponentTestBed(Collaboration);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

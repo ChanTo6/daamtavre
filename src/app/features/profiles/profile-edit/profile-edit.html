@@ -1,1 +1,49 @@
-<p>profile-edit works!</p>
+<div class="page">
+  <h1 class="page-title">My Profile</h1>
+
+  @if (loading()) {
+    <app-skeleton type="detail" [count]="3" />
+  } @else {
+
+    @if (profile(); as p) {
+      <div class="profile-stats">
+        <div class="stat"><span class="sv">{{ p.stats.projectsOwned }}</span><span class="sl">Projects</span></div>
+        <div class="stat"><span class="sv">{{ p.stats.projectsPublished }}</span><span class="sl">Published</span></div>
+        <div class="stat"><span class="sv">{{ p.stats.collaborationsCount }}</span><span class="sl">Collaborations</span></div>
+        <div class="stat"><span class="sv">{{ p.stats.forksReceived }}</span><span class="sl">Forks Received</span></div>
+      </div>
+      @if (p.stats.projectsOwned > 0) {
+        <div class="stat-bar-row">
+          <span>Published</span>
+          <div class="progress-track"><div class="progress-fill" [style.width.%]="publishedPct()"></div></div>
+          <span>{{ p.stats.projectsPublished }}/{{ p.stats.projectsOwned }}</span>
+        </div>
+      }
+    }
+
+    <div class="form-card">
+      <h2 class="form-title">Edit Profile</h2>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="form-group">
+          <label for="displayName">Display Name *</label>
+          <input id="displayName" formControlName="displayName" class="form-control" maxlength="100" />
+          @if (form.get('displayName')?.invalid && form.get('displayName')?.touched) {
+            <span class="field-error">Display name is required (max 100 characters).</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="bio">Bio</label>
+          <textarea id="bio" formControlName="bio" class="form-control" rows="5" maxlength="1000" placeholder="Tell the community about yourself..."></textarea>
+          <span class="char-count">{{ form.get('bio')?.value?.length ?? 0 }} / 1000</span>
+        </div>
+
+        @if (success()) { <p class="success-msg">Profile updated successfully!</p> }
+        @if (error()) { <p class="error-msg">{{ error() }}</p> }
+
+        <button type="submit" [disabled]="form.invalid || submitting()" class="btn-submit">
+          {{ submitting() ? 'Saving...' : 'Save Changes' }}
+        </button>
+      </form>
+    </div>
+  }
+</div>
