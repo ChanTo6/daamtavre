@@ -39,7 +39,6 @@ export interface ProjectAssetDto {
   id: number;
   assetType: AssetType;
   fileName: string;
-  filePath: string;
   contentType: string;
   fileSizeBytes: number;
   notes: string | null;
