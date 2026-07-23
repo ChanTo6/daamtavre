@@ -1,0 +1,192 @@
+using daamtavre.api.Constants;
+using daamtavre.api.DTOs.Auth;
+using daamtavre.api.Extensions;
+using daamtavre.api.Models;
+using daamtavre.api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace daamtavre.api.Controllers;
+
+/// <summary>Account lifecycle that sits outside login/logout: refresh, password reset and
+/// deletion. Split from AuthController, which was already carrying enough.</summary>
+[ApiController]
+[Route("api/account")]
+public class AccountController : ControllerBase
+{
+    /// <summary>The app asks the user to type this before deleting. Deliberately not
+    /// localized on the server - the client sends back exactly what it asked for.</summary>
+    public const string DeleteConfirmationPhrase = "DELETE";
+
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IRefreshTokenService _refreshTokens;
+    private readonly IAccountDeletionService _deletion;
+    private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<AccountController> _logger;
+
+    public AccountController(
+        UserManager<ApplicationUser> userManager,
+        IRefreshTokenService refreshTokens,
+        IAccountDeletionService deletion,
+        IEmailSender emailSender,
+        IConfiguration configuration,
+        ILogger<AccountController> logger)
+    {
+        _userManager = userManager;
+        _refreshTokens = refreshTokens;
+        _deletion = deletion;
+        _emailSender = emailSender;
+        _configuration = configuration;
+        _logger = logger;
+    }
+
+    /// <summary>Exchanges a refresh token for a new access token, rotating the refresh token.
+    /// Anonymous by necessity - the access token it replaces has usually already expired.</summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<AuthResponse>> Refresh(RefreshRequest request)
+    {
+        var result = await _refreshTokens.RedeemAsync(request.RefreshToken);
+        if (result is null)
+        {
+            return Unauthorized("That session has expired. Please sign in again.");
+        }
+
+        return Ok(new AuthResponse
+        {
+            UserId = result.User.Id,
+            Email = result.User.Email!,
+            DisplayName = result.User.DisplayName,
+            AccessToken = result.AccessToken,
+            RefreshToken = result.RefreshToken,
+        });
+    }
+
+    /// <summary>Starts a password reset. Always reports success: telling the caller whether
+    /// an address is registered would turn this into an account-enumeration oracle.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+
+        if (user is not null && !user.IsDeleted)
+        {
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var resetUrl = BuildResetUrl(request.Email, token);
+
+            await _emailSender.SendAsync(
+                request.Email,
+                "Reset your daamtavre password",
+                $"""
+                 Someone asked to reset the password for this daamtavre account.
+
+                 Open this link to choose a new one:
+                 {resetUrl}
+
+                 The link expires shortly. If this wasn't you, nothing has changed and you
+                 can ignore this message.
+                 """);
+
+            _logger.LogInformation("Password reset requested for user {UserId}", user.Id);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Password reset requested for an address with no active account, from {RemoteIp}",
+                HttpContext.Connection.RemoteIpAddress);
+        }
+
+        return Accepted();
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is null || user.IsDeleted)
+        {
+            // Same response as a bad token, for the same enumeration reason.
+            return BadRequest("That reset link is invalid or has expired.");
+        }
+
+        var result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            var errors = result.Errors.Select(e => e.Description).ToList();
+            _logger.LogInformation("Password reset failed for user {UserId}: {Errors}",
+                user.Id, string.Join("; ", errors));
+            return BadRequest(errors);
+        }
+
+        // A reset is how someone recovers a compromised account, so every existing session
+        // has to end with it.
+        await _userManager.UpdateSecurityStampAsync(user);
+        _logger.LogInformation("Password reset completed for user {UserId}", user.Id);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Deletes the signed-in user's account. Required by both app stores for any app that
+    /// lets people create one.
+    ///
+    /// See AccountDeletionService for what "delete" means here and why: the person is erased,
+    /// work other people contributed to is kept under a tombstone identity, and projects
+    /// nobody else touched are removed outright.
+    /// </summary>
+    [HttpDelete("me")]
+    [Authorize]
+    public async Task<IActionResult> DeleteMe(DeleteAccountRequest request)
+    {
+        if (!string.Equals(request.Confirmation, DeleteConfirmationPhrase, StringComparison.Ordinal))
+        {
+            return BadRequest($"Type {DeleteConfirmationPhrase} to confirm.");
+        }
+
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        if (!await _userManager.CheckPasswordAsync(user, request.Password))
+        {
+            _logger.LogWarning("Account deletion rejected for user {UserId}: wrong password.", user.Id);
+            return Unauthorized("That password is not correct.");
+        }
+
+        var removedProjects = await _deletion.DeleteAccountAsync(user.Id);
+
+        Response.Cookies.Delete(CookieNames.AccessToken, new CookieOptions { Path = "/" });
+
+        return Ok(new
+        {
+            message = "Your account has been deleted.",
+            projectsRemoved = removedProjects,
+        });
+    }
+
+    private string BuildResetUrl(string email, string token)
+    {
+        // Points at whichever client is configured; the app registers the same scheme so a
+        // link opens straight into it rather than bouncing through a browser.
+        var baseUrl = _configuration["PasswordReset:UrlTemplate"];
+
+        return string.IsNullOrWhiteSpace(baseUrl)
+            ? $"(no PasswordReset:UrlTemplate configured) token={token}"
+            : baseUrl
+                .Replace("{token}", Uri.EscapeDataString(token))
+                .Replace("{email}", Uri.EscapeDataString(email));
+    }
+}

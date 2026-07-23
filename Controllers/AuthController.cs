@@ -22,6 +22,7 @@ public class AuthController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly ITokenService _tokenService;
+    private readonly IRefreshTokenService _refreshTokens;
     private readonly JwtSettings _jwtSettings;
     private readonly CookieSettings _cookieSettings;
     private readonly IWebHostEnvironment _env;
@@ -31,6 +32,7 @@ public class AuthController : ControllerBase
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         ITokenService tokenService,
+        IRefreshTokenService refreshTokens,
         IOptions<JwtSettings> jwtSettings,
         IOptions<CookieSettings> cookieSettings,
         IWebHostEnvironment env,
@@ -39,6 +41,7 @@ public class AuthController : ControllerBase
         _userManager = userManager;
         _signInManager = signInManager;
         _tokenService = tokenService;
+        _refreshTokens = refreshTokens;
         _jwtSettings = jwtSettings.Value;
         _cookieSettings = cookieSettings.Value;
         _env = env;
@@ -66,7 +69,7 @@ public class AuthController : ControllerBase
         }
 
         _logger.LogInformation("User {UserId} registered", user.Id);
-        return Ok(IssueSession(user));
+        return Ok(await IssueSessionAsync(user));
     }
 
     [HttpPost("login")]
@@ -75,7 +78,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email);
-        if (user is null)
+        if (user is null || user.IsDeleted)
         {
             // Logged without the email to avoid building a log-based account enumeration
             // oracle, while still recording that a login attempt against an unknown
@@ -97,7 +100,7 @@ public class AuthController : ControllerBase
         }
 
         _logger.LogInformation("User {UserId} logged in", user.Id);
-        return Ok(IssueSession(user));
+        return Ok(await IssueSessionAsync(user));
     }
 
     [HttpPost("logout")]
@@ -142,21 +145,33 @@ public class AuthController : ControllerBase
     private bool IsNativeClient =>
         string.Equals(Request.Headers[ClientTypeHeader], NativeClientType, StringComparison.OrdinalIgnoreCase);
 
-    private AuthResponse IssueSession(ApplicationUser user)
+    private async Task<AuthResponse> IssueSessionAsync(ApplicationUser user)
     {
         var token = _tokenService.CreateToken(user);
 
         if (!IsNativeClient)
         {
             SetAuthCookie(token);
+
+            return new AuthResponse
+            {
+                UserId = user.Id,
+                Email = user.Email!,
+                DisplayName = user.DisplayName
+            };
         }
 
+        // Only native clients get a refresh token. A browser doesn't need one - the server
+        // controls its cookie - and handing one to page scripts would create a long-lived
+        // credential an XSS payload could walk off with, which is exactly what the
+        // HttpOnly-cookie design avoids.
         return new AuthResponse
         {
             UserId = user.Id,
             Email = user.Email!,
             DisplayName = user.DisplayName,
-            AccessToken = IsNativeClient ? token : null
+            AccessToken = token,
+            RefreshToken = await _refreshTokens.IssueAsync(user)
         };
     }
 

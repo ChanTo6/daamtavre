@@ -11,4 +11,9 @@ public class AuthResponse
     /// null for browser clients so the JWT remains in an HttpOnly cookie that page scripts -
     /// and therefore an XSS payload - can't read.</summary>
     public string? AccessToken { get; set; }
+
+    /// <summary>Also native-only. Lets the app get a fresh access token without asking for
+    /// the password again - a browser doesn't need one because its cookie is refreshed by
+    /// the server directly.</summary>
+    public string? RefreshToken { get; set; }
 }

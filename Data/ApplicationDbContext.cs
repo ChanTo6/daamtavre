@@ -17,6 +17,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProjectComment> ProjectComments => Set<ProjectComment>();
     public DbSet<ProjectVersion> ProjectVersions => Set<ProjectVersion>();
     public DbSet<ProjectRating> ProjectRatings => Set<ProjectRating>();
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -144,6 +147,70 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<MusicProject>()
             .HasIndex(p => new { p.ParentProjectId, p.CreatedAt });
+
+        builder.Entity<ContentReport>()
+            .HasOne(r => r.Reporter)
+            .WithMany()
+            .HasForeignKey(r => r.ReporterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ContentReport>()
+            .HasOne(r => r.ReviewedBy)
+            .WithMany()
+            .HasForeignKey(r => r.ReviewedById)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The moderation queue is always read as "pending, oldest first".
+        builder.Entity<ContentReport>()
+            .HasIndex(r => new { r.Status, r.CreatedAt });
+
+        // Lets the duplicate-report check (same reporter, same target) seek instead of scan.
+        builder.Entity<ContentReport>()
+            .HasIndex(r => new { r.TargetType, r.TargetId });
+
+        builder.Entity<UserBlock>()
+            .HasOne(b => b.Blocker)
+            .WithMany()
+            .HasForeignKey(b => b.BlockerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<UserBlock>()
+            .HasOne(b => b.Blocked)
+            .WithMany()
+            .HasForeignKey(b => b.BlockedId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Blocking the same person twice is meaningless, and comment filtering looks blocks
+        // up by (blocker, blocked) on every read.
+        builder.Entity<UserBlock>()
+            .HasIndex(b => new { b.BlockerId, b.BlockedId })
+            .IsUnique();
+
+        builder.Entity<RefreshToken>()
+            .HasOne(t => t.User)
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Every refresh redeems a token by its hash, so this has to be a seek.
+        builder.Entity<RefreshToken>()
+            .HasIndex(t => t.TokenHash)
+            .IsUnique();
+
+        builder.Entity<RefreshToken>()
+            .HasIndex(t => new { t.UserId, t.ExpiresAt });
+
+        builder.Entity<RefreshToken>()
+            .Property(t => t.TokenHash)
+            .HasMaxLength(64);
+
+        builder.Entity<ContentReport>()
+            .Property(r => r.Details)
+            .HasMaxLength(1000);
+
+        builder.Entity<ContentReport>()
+            .Property(r => r.ResolutionNote)
+            .HasMaxLength(1000);
 
         // These mirror the [MaxLength]/[StringLength] limits already enforced at the DTO
         // level (CreateMusicProjectRequest, UpdateMusicProjectRequest, ForkProjectRequest,

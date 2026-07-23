@@ -15,11 +15,16 @@ public class CommentsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IProjectAccessService _access;
+    private readonly IContentModerationService _moderation;
 
-    public CommentsController(ApplicationDbContext context, IProjectAccessService access)
+    public CommentsController(
+        ApplicationDbContext context,
+        IProjectAccessService access,
+        IContentModerationService moderation)
     {
         _context = context;
         _access = access;
+        _moderation = moderation;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -41,7 +46,24 @@ public class CommentsController : ControllerBase
             .OrderBy(c => c.CreatedAt)
             .ToListAsync();
 
-        var dtosById = comments.ToDictionary(c => c.Id, CommentMapper.ToDto);
+        // Blocking has to hide the blocked person's comments from the blocker, which is the
+        // whole point of it. Replies to a hidden comment stay visible - they belong to
+        // someone the reader hasn't blocked - so the comment is tombstoned rather than
+        // dropped, which also keeps the thread structure intact.
+        var blockedUserIds = await _moderation.GetBlockedUserIdsAsync(CurrentUserIdOrNull);
+
+        var dtosById = comments.ToDictionary(c => c.Id, comment =>
+        {
+            var dto = CommentMapper.ToDto(comment);
+            if (blockedUserIds.Contains(comment.AuthorId))
+            {
+                dto.Content = "[blocked]";
+                dto.AuthorDisplayName = "Blocked user";
+                dto.IsFromBlockedUser = true;
+            }
+            return dto;
+        });
+
         var roots = new List<CommentDto>();
 
         foreach (var comment in comments)

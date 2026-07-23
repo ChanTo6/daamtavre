@@ -183,6 +183,9 @@ builder.Services.AddAntiforgery(options =>
 });
 
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
+builder.Services.AddScoped<IContentModerationService, ContentModerationService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 builder.Services.AddScoped<IRatingService, RatingService>();
@@ -207,6 +210,26 @@ if (string.IsNullOrWhiteSpace(builder.Configuration["ClamAv:Host"]))
 else
 {
     builder.Services.AddScoped<IVirusScanner, ClamAvVirusScanner>();
+}
+
+// Password reset is only real if the mail actually leaves the building. Without SMTP the
+// reset link exists solely in a server log, which is no use to the person locked out - and
+// worse than no reset flow at all, because the UI promises an email that never arrives.
+if (string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
+{
+    if (builder.Environment.IsProduction())
+    {
+        throw new InvalidOperationException(
+            "Smtp:Host is not set. Password reset emails would be written to the log instead of " +
+            "being delivered, leaving users unable to recover their accounts. Configure Smtp:Host " +
+            "(and Smtp:From/UserName/Password as your provider requires) before deploying.");
+    }
+
+    builder.Services.AddScoped<IEmailSender, LoggingEmailSender>();
+}
+else
+{
+    builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 }
 
 builder.Services.AddSignalR();
@@ -446,6 +469,51 @@ if (runMigrationsOnStartup)
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+}
+
+// Moderator access is granted here and nowhere else. There is deliberately no endpoint that
+// hands out the Admin role, so compromising an account can't be escalated into the ability
+// to take other people's content down; changing who moderates means changing Admin:Emails
+// and restarting. Removing an address does not revoke the role - do that deliberately if
+// you ever need to.
+var adminEmails = builder.Configuration.GetSection("Admin:Emails").Get<string[]>() ?? [];
+if (adminEmails.Length > 0)
+{
+    using var scope = app.Services.CreateScope();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var seedLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    if (!await roleManager.RoleExistsAsync(AppRoles.Admin))
+    {
+        await roleManager.CreateAsync(new IdentityRole(AppRoles.Admin));
+    }
+
+    foreach (var email in adminEmails)
+    {
+        var adminUser = await userManager.FindByEmailAsync(email);
+        if (adminUser is null)
+        {
+            // Expected the first time: the address is listed before that person registers.
+            seedLogger.LogWarning(
+                "Admin:Emails lists {Email}, but no account exists for it yet. Register it, then restart.",
+                email);
+            continue;
+        }
+
+        if (!await userManager.IsInRoleAsync(adminUser, AppRoles.Admin))
+        {
+            await userManager.AddToRoleAsync(adminUser, AppRoles.Admin);
+            seedLogger.LogInformation("Granted the {Role} role to {UserId}.", AppRoles.Admin, adminUser.Id);
+        }
+    }
+}
+else if (app.Environment.IsProduction())
+{
+    using var startupLoggerFactory = LoggerFactory.Create(b => b.AddConsole());
+    startupLoggerFactory.CreateLogger("Startup").LogWarning(
+        "No Admin:Emails configured, so nobody can review content reports. App store policy " +
+        "requires reports to be acted on - set Admin__Emails__0 to a moderator's address.");
 }
 
 // Configure the HTTP request pipeline.
