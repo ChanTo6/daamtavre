@@ -1,7 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const KEY = 'daamtavre.access_token';
+const ACCESS_KEY = 'daamtavre.access_token';
+const REFRESH_KEY = 'daamtavre.refresh_token';
 
 /**
  * expo-secure-store has no web implementation (it wraps Keychain/Keystore), so the web
@@ -20,23 +21,42 @@ const webStorage = {
   },
 };
 
-export async function readToken(): Promise<string | null> {
-  if (Platform.OS === 'web') return webStorage.getItem(KEY);
-  return SecureStore.getItemAsync(KEY);
+async function read(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') return webStorage.getItem(key);
+  return SecureStore.getItemAsync(key);
 }
 
-export async function writeToken(token: string): Promise<void> {
+async function write(key: string, value: string): Promise<void> {
   if (Platform.OS === 'web') {
-    webStorage.setItem(KEY, token);
+    webStorage.setItem(key, value);
     return;
   }
-  await SecureStore.setItemAsync(KEY, token);
+  await SecureStore.setItemAsync(key, value);
 }
 
-export async function clearToken(): Promise<void> {
+async function remove(key: string): Promise<void> {
   if (Platform.OS === 'web') {
-    webStorage.removeItem(KEY);
+    webStorage.removeItem(key);
     return;
   }
-  await SecureStore.deleteItemAsync(KEY);
+  await SecureStore.deleteItemAsync(key);
+}
+
+export const readToken = () => read(ACCESS_KEY);
+export const readRefreshToken = () => read(REFRESH_KEY);
+
+export async function writeTokens(
+  accessToken: string,
+  refreshToken?: string | null,
+): Promise<void> {
+  await write(ACCESS_KEY, accessToken);
+  // Refresh tokens rotate, so a response that carries one always supersedes what's stored.
+  // A response without one (shouldn't happen for native) leaves the existing one alone
+  // rather than silently signing the user out at the next expiry.
+  if (refreshToken) await write(REFRESH_KEY, refreshToken);
+}
+
+export async function clearTokens(): Promise<void> {
+  await remove(ACCESS_KEY);
+  await remove(REFRESH_KEY);
 }

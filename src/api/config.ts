@@ -29,3 +29,11 @@ export const API_ORIGIN = (configured || DEV_FALLBACK).replace(/\/+$/, '');
 
 export const API_BASE = `${API_ORIGIN}/api`;
 export const HUB_URL = `${API_ORIGIN}/hubs/upload-status`;
+
+/**
+ * Play requires the privacy policy to be reachable from inside the app as well as from the
+ * store listing. Point EXPO_PUBLIC_PRIVACY_POLICY_URL at the real one before submitting -
+ * the fallback is a placeholder that will fail review.
+ */
+export const PRIVACY_POLICY_URL =
+  process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL?.trim() || `${API_ORIGIN}/privacy`;

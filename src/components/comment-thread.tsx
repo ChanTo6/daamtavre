@@ -15,12 +15,16 @@ export function CommentThread({
   currentUserId,
   onReply,
   onDelete,
+  onReport,
+  onBlock,
   depth = 0,
 }: {
   comments: CommentDto[];
   currentUserId: string | null;
   onReply: (comment: CommentDto) => void;
   onDelete: (comment: CommentDto) => void;
+  onReport: (comment: CommentDto) => void;
+  onBlock: (comment: CommentDto) => void;
   depth?: number;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -34,6 +38,8 @@ export function CommentThread({
           currentUserId={currentUserId}
           onReply={onReply}
           onDelete={onDelete}
+          onReport={onReport}
+          onBlock={onBlock}
           depth={depth}
         />
       ))}
@@ -46,18 +52,23 @@ function CommentRow({
   currentUserId,
   onReply,
   onDelete,
+  onReport,
+  onBlock,
   depth,
 }: {
   comment: CommentDto;
   currentUserId: string | null;
   onReply: (comment: CommentDto) => void;
   onDelete: (comment: CommentDto) => void;
+  onReport: (comment: CommentDto) => void;
+  onBlock: (comment: CommentDto) => void;
   depth: number;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const isMine = currentUserId !== null && comment.authorId === currentUserId;
+  const canModerate = currentUserId !== null && !isMine && !comment.isFromBlockedUser;
 
   return (
     <View style={styles.comment}>
@@ -65,13 +76,28 @@ function CommentRow({
         {comment.authorDisplayName}
         <Text style={styles.timestamp}> · {formatRelative(comment.createdAt)}</Text>
       </Text>
-      <Text style={styles.content}>{comment.content}</Text>
+      <Text style={[styles.content, comment.isFromBlockedUser && styles.blockedContent]}>
+        {comment.isFromBlockedUser ? 'You blocked this person.' : comment.content}
+      </Text>
 
       <View style={styles.actions}>
-        {currentUserId ? (
+        {currentUserId && !comment.isFromBlockedUser ? (
           <Pressable onPress={() => onReply(comment)} hitSlop={6}>
             <Text style={styles.action}>Reply</Text>
           </Pressable>
+        ) : null}
+
+        {/* Both required by Play's UGC policy, and both have to be reachable from the
+            content itself rather than buried in settings. */}
+        {canModerate ? (
+          <>
+            <Pressable onPress={() => onReport(comment)} hitSlop={6}>
+              <Text style={styles.action}>Report</Text>
+            </Pressable>
+            <Pressable onPress={() => onBlock(comment)} hitSlop={6}>
+              <Text style={styles.action}>Block</Text>
+            </Pressable>
+          </>
         ) : null}
 
         {isMine ? (
@@ -104,6 +130,8 @@ function CommentRow({
           currentUserId={currentUserId}
           onReply={onReply}
           onDelete={onDelete}
+          onReport={onReport}
+          onBlock={onBlock}
           depth={Math.min(depth + 1, 2)}
         />
       ) : null}
@@ -139,6 +167,10 @@ const createStyles = (colors: Palette) =>
       color: colors.text,
       fontSize: fontSize.base,
       lineHeight: 21,
+    },
+    blockedContent: {
+      color: colors.textFaint,
+      fontStyle: 'italic',
     },
     actions: {
       flexDirection: 'row',

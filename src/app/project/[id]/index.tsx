@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   collaboration as collaborationApi,
   comments as commentsApi,
+  moderation,
   projects as projectsApi,
   ratings as ratingsApi,
 } from '../../../api/endpoints';
@@ -11,6 +12,7 @@ import { downloadAsset } from '../../../api/download';
 import {
   ASSET_TYPE_LABELS,
   AssetUploadStatus,
+  ReportTargetType,
   ContributorRole,
   DERIVATION_TYPE_LABELS,
   PROJECT_STATUS_LABELS,
@@ -25,6 +27,7 @@ import {
 import { useAuth } from '../../../auth/auth-context';
 import { AssetUploader } from '../../../components/asset-uploader';
 import { CommentThread } from '../../../components/comment-thread';
+import { ReportDialog } from '../../../components/report-dialog';
 import { formatDate, formatRelative, formatSize } from '../../../components/format';
 import { Stars } from '../../../components/stars';
 import { useToast } from '../../../components/toast';
@@ -60,6 +63,11 @@ export default function ProjectDetailScreen() {
   const projectId = Number(params.id);
   const { user } = useAuth();
   const toast = useToast();
+  const [reportTarget, setReportTarget] = useState<{
+    type: ReportTargetType;
+    id: number;
+    label: string;
+  } | null>(null);
 
   const { data, loading, error, reload } = useAsync<ProjectBundle>(
     useCallback(
@@ -136,6 +144,13 @@ export default function ProjectDetailScreen() {
           isContributor={isContributor}
           signedIn={!!user}
           onChanged={() => reload(true)}
+          onReport={() =>
+            setReportTarget({
+              type: ReportTargetType.Project,
+              id: project.id,
+              label: `"${project.title}" by ${project.ownerDisplayName}`,
+            })
+          }
         />
       )}
 
@@ -212,6 +227,21 @@ export default function ProjectDetailScreen() {
         comments={comments}
         currentUserId={user?.userId ?? null}
         onChanged={() => reload(true)}
+        onReport={(comment) =>
+          setReportTarget({
+            type: ReportTargetType.Comment,
+            id: comment.id,
+            label: `Comment by ${comment.authorDisplayName}`,
+          })
+        }
+      />
+
+      <ReportDialog
+        visible={reportTarget !== null}
+        targetType={reportTarget?.type ?? ReportTargetType.Project}
+        targetId={reportTarget?.id ?? 0}
+        targetLabel={reportTarget?.label ?? ''}
+        onClose={() => setReportTarget(null)}
       />
     </Screen>
   );
@@ -350,11 +380,13 @@ function VisitorActions({
   isContributor,
   signedIn,
   onChanged,
+  onReport,
 }: {
   project: MusicProjectDetailDto;
   isContributor: boolean;
   signedIn: boolean;
   onChanged: () => void;
+  onReport: () => void;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -406,6 +438,9 @@ function VisitorActions({
       ) : (
         <Muted>You are a collaborator on this project.</Muted>
       )}
+
+      <View style={{ height: spacing.sm }} />
+      <Button label="Report this project" variant="ghost" onPress={onReport} />
     </Card>
   );
 }
@@ -540,11 +575,13 @@ function CommentsSection({
   comments,
   currentUserId,
   onChanged,
+  onReport,
 }: {
   projectId: number;
   comments: CommentDto[];
   currentUserId: string | null;
   onChanged: () => void;
+  onReport: (comment: CommentDto) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
@@ -583,6 +620,16 @@ function CommentsSection({
               .remove(projectId, comment.id)
               .then(() => {
                 toast.show('Comment deleted.', 'info');
+                onChanged();
+              })
+              .catch((caught) => toast.show(messageOf(caught), 'error'))
+          }
+          onReport={onReport}
+          onBlock={(comment) =>
+            moderation
+              .block(comment.authorId)
+              .then(() => {
+                toast.show(`You won't see comments from ${comment.authorDisplayName}.`, 'info');
                 onChanged();
               })
               .catch((caught) => toast.show(messageOf(caught), 'error'))

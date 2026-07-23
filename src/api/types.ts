@@ -110,6 +110,39 @@ export interface AuthResponse {
   displayName: string;
   /** Only sent to native clients (X-Client-Type: native); browsers get an HttpOnly cookie. */
   accessToken?: string | null;
+  /** Also native-only; redeemed at /account/refresh when the access token expires. */
+  refreshToken?: string | null;
+}
+
+export enum ReportTargetType {
+  Project = 0,
+  Comment = 1,
+}
+
+export enum ReportReason {
+  Spam = 0,
+  Harassment = 1,
+  HateSpeech = 2,
+  SexualContent = 3,
+  Violence = 4,
+  Copyright = 5,
+  Other = 6,
+}
+
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  [ReportReason.Spam]: 'Spam',
+  [ReportReason.Harassment]: 'Harassment or bullying',
+  [ReportReason.HateSpeech]: 'Hate speech',
+  [ReportReason.SexualContent]: 'Sexual content',
+  [ReportReason.Violence]: 'Violence',
+  [ReportReason.Copyright]: 'Copyright - I hold the rights to this',
+  [ReportReason.Other]: 'Something else',
+};
+
+export interface BlockedUserDto {
+  userId: string;
+  displayName: string;
+  blockedAt: string;
 }
 
 export interface PagedResult<T> {
@@ -181,6 +214,8 @@ export interface CommentDto {
   createdAt: string;
   parentCommentId: number | null;
   replies: CommentDto[];
+  /** The reader blocked this author; content and name are placeholders. */
+  isFromBlockedUser: boolean;
 }
 
 export interface ProjectRatingSummaryDto {

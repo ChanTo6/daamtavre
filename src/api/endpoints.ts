@@ -10,8 +10,11 @@ import type {
   MusicProjectDetailDto,
   MusicProjectSummaryDto,
   MyUploadDto,
+  BlockedUserDto,
   PagedResult,
   PendingCollaborationSummaryDto,
+  ReportReason,
+  ReportTargetType,
   ProfileDto,
   ProjectAssetDto,
   ProjectRatingSummaryDto,
@@ -37,6 +40,30 @@ export const auth = {
     api.post<AuthResponse>('/auth/register', { email, password, displayName }),
   logout: () => api.post<void>('/auth/logout', {}),
   me: () => api.get<AuthResponse>('/auth/me'),
+};
+
+export const account = {
+  forgotPassword: (email: string) => api.post<void>('/account/forgot-password', { email }),
+  resetPassword: (email: string, token: string, newPassword: string) =>
+    api.post<void>('/account/reset-password', { email, token, newPassword }),
+  /** Irreversible. See the API's AccountDeletionService for exactly what is erased. */
+  deleteMe: (password: string, confirmation: string) =>
+    api.delete<{ message: string; projectsRemoved: number }>('/account/me', {
+      password,
+      confirmation,
+    }),
+};
+
+export const moderation = {
+  report: (input: {
+    targetType: ReportTargetType;
+    targetId: number;
+    reason: ReportReason;
+    details: string | null;
+  }) => api.post<void>('/reports', input),
+  blocks: (signal?: AbortSignal) => api.get<BlockedUserDto[]>('/blocks', undefined, signal),
+  block: (userId: string) => api.post<void>(`/blocks/${userId}`, {}),
+  unblock: (userId: string) => api.delete<void>(`/blocks/${userId}`),
 };
 
 export const projects = {

@@ -1,5 +1,5 @@
 import { API_BASE } from './config';
-import { readToken } from '../auth/token-storage';
+import { clearTokens, readRefreshToken, readToken, writeTokens } from '../auth/token-storage';
 
 export class ApiError extends Error {
   constructor(
@@ -11,10 +11,62 @@ export class ApiError extends Error {
   }
 }
 
-/** Set by AuthProvider so a 401 anywhere can drop the session exactly once, centrally. */
+/** Set by AuthProvider so a dead session is dropped exactly once, centrally. */
 let onUnauthorized: (() => void) | null = null;
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
+}
+
+/**
+ * Exchanges the stored refresh token for a new access token.
+ *
+ * Deduplicated through a module-level promise: a screen that fires five requests in
+ * parallel (project detail does exactly that) would otherwise redeem the refresh token
+ * five times. Since tokens rotate, four of those would present an already-redeemed token,
+ * which the server treats as a leak and responds to by revoking the entire chain - so
+ * without this the app would sign itself out under its own load.
+ */
+let inFlightRefresh: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  inFlightRefresh ??= (async () => {
+    try {
+      const refreshToken = await readRefreshToken();
+      if (!refreshToken) return null;
+
+      const response = await fetch(`${API_BASE}/account/refresh`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Client-Type': 'native',
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      if (!response.ok) {
+        await clearTokens();
+        return null;
+      }
+
+      const body = (await response.json()) as { accessToken?: string; refreshToken?: string };
+      if (!body.accessToken) {
+        await clearTokens();
+        return null;
+      }
+
+      await writeTokens(body.accessToken, body.refreshToken);
+      return body.accessToken;
+    } catch {
+      // Offline. Leave the tokens alone - the session may well still be valid once the
+      // connection comes back, and wiping it would sign the user out for a flaky network.
+      return null;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
 }
 
 /**
@@ -81,7 +133,11 @@ export function buildQuery(params: RequestOptions['query']): string {
   return serialized ? `?${serialized}` : '';
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+  isRetry = false,
+): Promise<T> {
   const { method = 'GET', body, formData, query, signal } = options;
   const token = await readToken();
 
@@ -111,6 +167,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (response.status === 401) {
+    // The access token lives an hour; a refresh token means the user shouldn't notice.
+    // Only ever retried once - a second 401 means the refresh itself is no good.
+    if (!isRetry) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) return request<T>(path, options, true);
+    }
+
     onUnauthorized?.();
     throw new ApiError(401, 'Your session has expired. Please sign in again.');
   }
@@ -195,6 +258,6 @@ export const api = {
     request<T>(path, { query, signal }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
-  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+  delete: <T>(path: string, body?: unknown) => request<T>(path, { method: 'DELETE', body }),
   postForm: <T>(path: string, formData: FormData) => request<T>(path, { method: 'POST', formData }),
 };

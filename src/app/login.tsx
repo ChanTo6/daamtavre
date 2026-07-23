@@ -66,6 +66,9 @@ export default function LoginScreen() {
             error={error}
           />
           <Button label="Sign in" onPress={submit} busy={submitting} />
+          <Link href="/forgot-password" style={styles.link}>
+            <Text style={styles.linkText}>Forgot your password?</Text>
+          </Link>
           <Link href="/register" style={styles.link}>
             <Text style={styles.linkText}>No account yet? Create one</Text>
           </Link>

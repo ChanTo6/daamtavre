@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { profiles } from '../../api/endpoints';
-import { API_ORIGIN } from '../../api/config';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { API_ORIGIN, PRIVACY_POLICY_URL } from '../../api/config';
 import { useAuth } from '../../auth/auth-context';
 import { ProfileBody } from '../../components/profile-body';
 import { RequireAuth } from '../../components/require-auth';
@@ -12,6 +12,10 @@ import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus';
 import { useNotifications } from '../../notifications/notifications-context';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
+
+async function openPrivacyPolicy(): Promise<void> {
+  await Linking.openURL(PRIVACY_POLICY_URL);
+}
 
 export default function ProfileScreen() {
   return (
@@ -82,7 +86,24 @@ function MyProfile() {
         onPress={() => router.push('/profile/edit')}
       />
       <View style={{ height: spacing.sm }} />
+      <Button
+        label="Blocked people"
+        variant="secondary"
+        onPress={() => router.push('/account/blocked')}
+      />
+      <View style={{ height: spacing.sm }} />
       <Button label="Sign out" variant="danger" onPress={() => void logout()} />
+
+      <Divider />
+
+      {/* Play requires the privacy policy to be reachable in-app, and account deletion to
+          be reachable without contacting support. */}
+      <Button label="Privacy policy" variant="ghost" onPress={() => void openPrivacyPolicy()} />
+      <Button
+        label="Delete my account"
+        variant="ghost"
+        onPress={() => router.push('/account/delete')}
+      />
 
       <Text style={styles.footer}>Connected to {API_ORIGIN}</Text>
     </Screen>

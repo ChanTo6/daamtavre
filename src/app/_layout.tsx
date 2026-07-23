@@ -54,7 +54,11 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ title: 'Sign in' }} />
         <Stack.Screen name="register" options={{ title: 'Create account' }} />
+        <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
+        <Stack.Screen name="reset-password" options={{ title: 'New password' }} />
         <Stack.Screen name="search" options={{ title: 'Search' }} />
+        <Stack.Screen name="account/delete" options={{ title: 'Delete account' }} />
+        <Stack.Screen name="account/blocked" options={{ title: 'Blocked people' }} />
         <Stack.Screen name="collaboration" options={{ title: 'Collaboration' }} />
         <Stack.Screen name="project/[id]/index" options={{ title: 'Project' }} />
         <Stack.Screen name="project/create" options={{ title: 'New project' }} />

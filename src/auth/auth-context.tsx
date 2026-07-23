@@ -10,7 +10,7 @@ import {
 import { ApiError, setUnauthorizedHandler } from '../api/client';
 import { auth as authApi } from '../api/endpoints';
 import type { AuthResponse } from '../api/types';
-import { clearToken, readToken, writeToken } from './token-storage';
+import { clearTokens, readToken, writeTokens } from './token-storage';
 
 interface AuthState {
   user: AuthResponse | null;
@@ -21,6 +21,8 @@ interface AuthState {
   logout: () => Promise<void>;
   /** Refreshes the cached display name after a profile edit. */
   setDisplayName: (displayName: string) => void;
+  /** Drops local session state after the account has been deleted server-side. */
+  endSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -31,13 +33,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const dropSession = useCallback(() => {
     setUser(null);
-    void clearToken();
+    void clearTokens();
   }, []);
 
   useEffect(() => {
-    // Any 401 from any screen means the 60-minute JWT expired (the API issues no refresh
-    // token), so the session is unrecoverable - drop it here rather than making every
-    // caller handle it.
+    // A 401 that survives the client's automatic refresh attempt means the session is
+    // genuinely unrecoverable - drop it here rather than making every caller handle it.
     setUnauthorizedHandler(dropSession);
     return () => setUnauthorizedHandler(null);
   }, [dropSession]);
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // the X-Client-Type header never arrived - every later request would then be anonymous.
       throw new ApiError(500, 'The server did not return an access token for this client.');
     }
-    await writeToken(response.accessToken);
+    await writeTokens(response.accessToken, response.refreshToken);
     setUser(response);
   }, []);
 
@@ -100,7 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // already-expired token) must not leave the user stuck logged in.
     }
     setUser(null);
-    await clearToken();
+    await clearTokens();
+  }, []);
+
+  const endSession = useCallback(async () => {
+    setUser(null);
+    await clearTokens();
   }, []);
 
   const setDisplayName = useCallback((displayName: string) => {
@@ -108,8 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, restoring, login, register, logout, setDisplayName }),
-    [user, restoring, login, register, logout, setDisplayName],
+    () => ({ user, restoring, login, register, logout, setDisplayName, endSession }),
+    [user, restoring, login, register, logout, setDisplayName, endSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
