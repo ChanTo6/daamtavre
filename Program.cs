@@ -468,7 +468,16 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseHttpsRedirection();
+// Skipped in Development because the `https` launch profile listens on both 7116 and 5031,
+// which makes this 307-redirect every plain-HTTP request to the HTTPS port. The Angular app
+// never noticed - its dev proxy targets HTTPS directly with `"secure": false` - but a native
+// client has no proxy: the redirect kills CORS preflights (browsers don't follow redirects on
+// those) and points phones at a self-signed certificate they won't trust. Production is
+// unaffected: it terminates TLS at the reverse proxy and relies on UseForwardedHeaders above.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseCors("Frontend");
 
