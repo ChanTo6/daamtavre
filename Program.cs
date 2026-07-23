@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using daamtavre.api.Configuration;
 using daamtavre.api.Constants;
@@ -265,14 +266,20 @@ if (builder.Environment.IsProduction() &&
 var trustedProxyAddresses = builder.Configuration.GetSection("TrustedProxies:Addresses").Get<string[]>() ?? [];
 var trustedProxyNetworks = builder.Configuration.GetSection("TrustedProxies:Networks").Get<string[]>() ?? [];
 
+// This used to be a warning, which badly understated the consequence. The container serves
+// plain HTTP, so without honored forwarded headers the app never sees an HTTPS request -
+// and the antiforgery cookie's SecurePolicy.Always then throws on *every* request, including
+// GETs, because the XSRF-TOKEN cookie is issued unconditionally. The result is a 100% 500
+// rate on a deployment that started up "successfully". Refusing to start is far kinder than
+// starting and serving nothing but errors.
 if (builder.Environment.IsProduction() && trustedProxyAddresses.Length == 0 && trustedProxyNetworks.Length == 0)
 {
-    builder.Logging.AddConsole();
-    using var startupLoggerFactory = LoggerFactory.Create(b => b.AddConsole());
-    startupLoggerFactory.CreateLogger("Startup").LogWarning(
-        "No TrustedProxies:Addresses/Networks configured in Production. Forwarded headers " +
-        "(client IP/scheme) from the reverse proxy will not be honored, which breaks per-IP " +
-        "rate limiting and may break HTTPS redirection behind a TLS-terminating proxy.");
+    throw new InvalidOperationException(
+        "No TrustedProxies:Addresses/Networks configured in Production. The app serves plain " +
+        "HTTP behind a TLS-terminating proxy, so without trusting that proxy's forwarded " +
+        "headers every request fails (the antiforgery system requires an HTTPS request) and " +
+        "per-IP rate limiting keys off the proxy instead of the real client. Set " +
+        "TrustedProxies__Addresses__0 (or TrustedProxies__Networks__0) to the proxy's address.");
 }
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -353,15 +360,35 @@ builder.Services.AddRateLimiter(options =>
     // Every other endpoint (comments, ratings, collaboration requests, search/list browsing,
     // downloads) previously had no rate limiting at all - this is a general-purpose backstop
     // against scraping/spam/storage-exhaustion abuse, well above normal interactive usage.
+    //
+    // Partitioned by user id when the caller is authenticated, falling back to IP only for
+    // anonymous traffic. Mobile carriers put thousands of subscribers behind a handful of
+    // NAT addresses, so a purely IP-keyed bucket would have app users throttling each other
+    // off a shared carrier IP - which looks exactly like the app being broken. Requires
+    // UseRateLimiter to run after UseAuthentication (see the pipeline below), otherwise
+    // context.User is not populated yet and every request falls back to the IP branch.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                Window = TimeSpan.FromMinutes(1),
-                PermitLimit = 120,
-                QueueLimit = 0
-            }));
+    {
+        var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return string.IsNullOrEmpty(userId)
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: $"ip:{httpContext.Connection.RemoteIpAddress}",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 120,
+                    QueueLimit = 0
+                })
+            : RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: $"user:{userId}",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 240,
+                    QueueLimit = 0
+                });
+    });
 });
 
 builder.Services.AddProblemDetails();
@@ -481,8 +508,6 @@ if (!app.Environment.IsDevelopment())
 
 app.UseCors("Frontend");
 
-app.UseRateLimiter();
-
 app.MapHealthChecks("/health");
 
 // Runs before authentication/authorization so the XSRF-TOKEN cookie is seeded
@@ -549,6 +574,13 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthentication();
+
+// Deliberately after UseAuthentication: the global limiter partitions authenticated traffic
+// by user id rather than IP (see AddRateLimiter above), which only works once context.User
+// is populated. Everything it protects still sits behind it - MapControllers is below - and
+// JWT validation is cheap enough to run for requests that are about to be throttled.
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 // Mapped after UseAuthentication/UseAuthorization (not alongside Swagger above) so
