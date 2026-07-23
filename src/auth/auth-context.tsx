@@ -10,7 +10,7 @@ import {
 import { ApiError, setUnauthorizedHandler } from '../api/client';
 import { auth as authApi } from '../api/endpoints';
 import type { AuthResponse } from '../api/types';
-import { clearTokens, readToken, writeTokens } from './token-storage';
+import { clearTokens, readRefreshToken, readToken, writeTokens } from './token-storage';
 
 interface AuthState {
   user: AuthResponse | null;
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await authApi.logout();
+      await authApi.logout(await readRefreshToken());
     } catch {
       // The local session is what actually matters here; a failed server call (offline,
       // already-expired token) must not leave the user stuck logged in.

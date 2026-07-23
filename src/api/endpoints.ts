@@ -38,7 +38,9 @@ export const auth = {
     api.post<AuthResponse>('/auth/login', { email, password }),
   register: (email: string, password: string, displayName: string) =>
     api.post<AuthResponse>('/auth/register', { email, password, displayName }),
-  logout: () => api.post<void>('/auth/logout', {}),
+  /** The refresh token is surrendered so the server revokes it, rather than the
+   *  client merely forgetting a credential that stays valid for 30 more days. */
+  logout: (refreshToken: string | null) => api.post<void>('/auth/logout', { refreshToken }),
   me: () => api.get<AuthResponse>('/auth/me'),
 };
 
