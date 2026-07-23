@@ -1,7 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import { fontSize, radius, spacing, type Palette } from '../theme/theme';
+import { useTheme } from '../theme/theme-context';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -11,11 +21,13 @@ interface ToastState {
 
 const ToastContext = createContext<ToastState | null>(null);
 
-const KIND_STYLES: Record<ToastKind, { background: string; border: string; text: string }> = {
+const kindStyles = (
+  colors: Palette,
+): Record<ToastKind, { background: string; border: string; text: string }> => ({
   success: { background: colors.successSoft, border: colors.success, text: colors.success },
   error: { background: colors.dangerSoft, border: colors.danger, text: colors.danger },
   info: { background: colors.infoSoft, border: colors.info, text: colors.info },
-};
+});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ message: string; kind: ToastKind } | null>(null);
@@ -24,6 +36,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const opacity = useMemo(() => new Animated.Value(0), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const tones = kindStyles(colors);
 
   const show = useCallback(
     (message: string, kind: ToastKind = 'info') => {
@@ -41,9 +55,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [opacity],
   );
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const value = useMemo(() => ({ show }), [show]);
 
@@ -61,12 +78,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             style={[
               styles.toast,
               {
-                backgroundColor: KIND_STYLES[toast.kind].background,
-                borderColor: KIND_STYLES[toast.kind].border,
+                backgroundColor: tones[toast.kind].background,
+                borderColor: tones[toast.kind].border,
               },
             ]}
           >
-            <Text style={[styles.text, { color: KIND_STYLES[toast.kind].text }]}>{toast.message}</Text>
+            <Text style={[styles.text, { color: tones[toast.kind].text }]}>{toast.message}</Text>
           </Pressable>
         </Animated.View>
       )}
@@ -97,7 +114,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface2,
   },
   text: {
     fontSize: fontSize.base,

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize } from '../theme/theme';
+import { fontSize } from '../theme/theme';
+import { useTheme } from '../theme/theme-context';
 
 /**
  * Read-only when `onRate` is omitted. Half stars aren't represented - the API stores whole
@@ -16,6 +17,7 @@ export function Stars({
   onRate?: (score: number) => void;
   disabled?: boolean;
 }) {
+  const { colors } = useTheme();
   const filledCount = Math.round(rating);
 
   return (

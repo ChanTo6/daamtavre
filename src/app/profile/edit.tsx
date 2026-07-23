@@ -8,7 +8,8 @@ import { RequireAuth } from '../../components/require-auth';
 import { useToast } from '../../components/toast';
 import { Button, Card, ErrorState, Field, Heading, Loading, Screen } from '../../components/ui';
 import { messageOf, useAsync } from '../../hooks/use-async';
-import { colors, fontSize, spacing } from '../../theme/theme';
+import { fontSize, spacing, type Palette } from '../../theme/theme';
+import { useThemedStyles } from '../../theme/theme-context';
 
 export default function EditProfileScreen() {
   return (
@@ -45,6 +46,7 @@ function EditProfile() {
 }
 
 function EditProfileForm({ profile }: { profile: ProfileDto }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const { setDisplayName: setCachedDisplayName } = useAuth();
 
@@ -103,10 +105,11 @@ function EditProfileForm({ profile }: { profile: ProfileDto }) {
   );
 }
 
-const styles = StyleSheet.create({
-  error: {
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    marginBottom: spacing.md,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    error: {
+      color: colors.danger,
+      fontSize: fontSize.sm,
+      marginBottom: spacing.md,
+    },
+  });

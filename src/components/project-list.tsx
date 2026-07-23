@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { MusicProjectSummaryDto } from '../api/types';
-import { colors, spacing } from '../theme/theme';
+import { spacing } from '../theme/theme';
+import { useTheme } from '../theme/theme-context';
 import { ProjectCard } from './project-card';
 import { CONTENT_MAX_WIDTH, EmptyState, ErrorState, Loading } from './ui';
 
@@ -32,6 +33,8 @@ export function ProjectList({
   onEndReached: () => void;
   header?: ReactElement;
 }) {
+  const { colors } = useTheme();
+
   return (
     <FlatList
       data={items}

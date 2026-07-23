@@ -48,7 +48,9 @@ export default function DiscoverScreen() {
               onProjectTypeChange={setProjectType}
             />
             {list.totalCount > 0 && !list.loading ? (
-              <Muted>{list.totalCount} project{list.totalCount === 1 ? '' : 's'} to continue</Muted>
+              <Muted>
+                {list.totalCount} project{list.totalCount === 1 ? '' : 's'} to continue
+              </Muted>
             ) : null}
           </View>
         }

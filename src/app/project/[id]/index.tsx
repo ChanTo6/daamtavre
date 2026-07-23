@@ -41,7 +41,8 @@ import {
 } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
 import { useAssetStatusEvents } from '../../../realtime/realtime-context';
-import { colors, fontSize, radius, spacing } from '../../../theme/theme';
+import { fontSize, radius, spacing, type Palette } from '../../../theme/theme';
+import { useThemedStyles } from '../../../theme/theme-context';
 
 interface ProjectBundle {
   project: MusicProjectDetailDto;
@@ -52,6 +53,7 @@ interface ProjectBundle {
 }
 
 export default function ProjectDetailScreen() {
+  const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
   const { user } = useAuth();
@@ -218,6 +220,7 @@ export default function ProjectDetailScreen() {
 }
 
 function Header({ project }: { project: MusicProjectDetailDto }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={{ marginBottom: spacing.lg }}>
       <Heading>{project.title}</Heading>
@@ -267,6 +270,7 @@ function OwnerActions({
   project: MusicProjectDetailDto;
   onChanged: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -287,6 +291,13 @@ function OwnerActions({
   return (
     <Card>
       <Heading level={3}>Manage</Heading>
+      <Button
+        label="Edit details"
+        variant="secondary"
+        onPress={() => router.push(`/project/${project.id}/edit`)}
+      />
+
+      <View style={{ height: spacing.sm }} />
       {project.isPublished ? (
         <Button
           label="Unpublish"
@@ -412,6 +423,7 @@ function RatingSection({
   canRate: boolean;
   onChanged: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -471,6 +483,7 @@ function RatingSection({
 }
 
 function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: number }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const approved = asset.uploadStatus === AssetUploadStatus.Approved;
 
@@ -494,10 +507,7 @@ function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: num
         <Text style={styles.assetName} numberOfLines={1}>
           {asset.fileName}
         </Text>
-        <Chip
-          label={ASSET_TYPE_LABELS[asset.assetType]}
-          tone="accent"
-        />
+        <Chip label={ASSET_TYPE_LABELS[asset.assetType]} tone="accent" />
       </View>
 
       <Muted>
@@ -535,6 +545,7 @@ function CommentsSection({
   currentUserId: string | null;
   onChanged: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<CommentDto | null>(null);
@@ -602,107 +613,108 @@ function CommentsSection({
   );
 }
 
-const styles = StyleSheet.create({
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginTop: spacing.md,
-  },
-  description: {
-    color: colors.text,
-    fontSize: fontSize.base,
-    lineHeight: 22,
-    marginTop: spacing.md,
-  },
-  lineageBox: {
-    marginTop: spacing.md,
-    backgroundColor: colors.accent2Soft,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
-  },
-  lineageText: {
-    color: colors.accent2,
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-  },
-  lineageAuthor: {
-    color: colors.accent2,
-    fontSize: fontSize.xs,
-    marginTop: 2,
-  },
-  confirmText: {
-    marginBottom: spacing.sm,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  ratingValue: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-  },
-  assetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  assetName: {
-    flex: 1,
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '700',
-  },
-  assetNotes: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  contributor: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfaceHover,
-  },
-  contributorName: {
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '600',
-  },
-  versionTitle: {
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  versionNotes: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  replyBanner: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  replyBannerText: {
-    color: colors.accentStrong,
-    fontSize: fontSize.xs,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      marginTop: spacing.md,
+    },
+    description: {
+      color: colors.text,
+      fontSize: fontSize.base,
+      lineHeight: 22,
+      marginTop: spacing.md,
+    },
+    lineageBox: {
+      marginTop: spacing.md,
+      backgroundColor: colors.accent2Soft,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
+    },
+    lineageText: {
+      color: colors.accent2,
+      fontSize: fontSize.sm,
+      fontWeight: '700',
+    },
+    lineageAuthor: {
+      color: colors.accent2,
+      fontSize: fontSize.xs,
+      marginTop: 2,
+    },
+    confirmText: {
+      marginBottom: spacing.sm,
+    },
+    ratingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    ratingValue: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+    },
+    assetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: spacing.xs,
+    },
+    assetName: {
+      flex: 1,
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '700',
+    },
+    assetNotes: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+      marginTop: spacing.xs,
+      marginBottom: spacing.xs,
+    },
+    contributor: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    rowPressed: {
+      backgroundColor: colors.surfaceHover,
+    },
+    contributorName: {
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '600',
+    },
+    versionTitle: {
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '700',
+      marginBottom: 2,
+    },
+    versionNotes: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+      marginTop: spacing.xs,
+    },
+    replyBanner: {
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.sm,
+      padding: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    replyBannerText: {
+      color: colors.accentStrong,
+      fontSize: fontSize.xs,
+      fontWeight: '700',
+    },
+  });

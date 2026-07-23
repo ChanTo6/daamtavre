@@ -1,12 +1,18 @@
 import { Link } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS, type MusicProjectSummaryDto } from '../api/types';
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import {
+  PROJECT_STATUS_LABELS,
+  PROJECT_TYPE_LABELS,
+  type MusicProjectSummaryDto,
+} from '../api/types';
+import { fontSize, radius, spacing, type Palette } from '../theme/theme';
+import { useThemedStyles } from '../theme/theme-context';
 import { formatRelative } from './format';
 import { Chip } from './ui';
 import { Stars } from './stars';
 
 export function ProjectCard({ project }: { project: MusicProjectSummaryDto }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Link href={`/project/${project.id}`} asChild>
       <Pressable
@@ -41,7 +47,9 @@ export function ProjectCard({ project }: { project: MusicProjectSummaryDto }) {
         {project.parentProjectTitle ? (
           <Text style={styles.lineage} numberOfLines={1}>
             ↳ forked from {project.parentProjectTitle}
-            {project.originalAuthorDisplayName ? ` · original by ${project.originalAuthorDisplayName}` : ''}
+            {project.originalAuthorDisplayName
+              ? ` · original by ${project.originalAuthorDisplayName}`
+              : ''}
           </Text>
         ) : null}
 
@@ -58,57 +66,58 @@ export function ProjectCard({ project }: { project: MusicProjectSummaryDto }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-    ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
-  },
-  pressed: {
-    backgroundColor: colors.surfaceHover,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  title: {
-    flex: 1,
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontWeight: '700',
-  },
-  byline: {
-    color: colors.textFaint,
-    fontSize: fontSize.xs,
-  },
-  description: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    lineHeight: 20,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  lineage: {
-    color: colors.accent2,
-    fontSize: fontSize.xs,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  ratingText: {
-    color: colors.textFaint,
-    fontSize: fontSize.xs,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      gap: spacing.sm,
+      ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
+    },
+    pressed: {
+      backgroundColor: colors.surfaceHover,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    title: {
+      flex: 1,
+      color: colors.text,
+      fontSize: fontSize.md,
+      fontWeight: '700',
+    },
+    byline: {
+      color: colors.textFaint,
+      fontSize: fontSize.xs,
+    },
+    description: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+      lineHeight: 20,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+    },
+    lineage: {
+      color: colors.accent2,
+      fontSize: fontSize.xs,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    ratingText: {
+      color: colors.textFaint,
+      fontSize: fontSize.xs,
+    },
+  });

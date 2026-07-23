@@ -4,9 +4,11 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text } from 'react-native';
 import { useAuth } from '../auth/auth-context';
 import { messageOf } from '../hooks/use-async';
 import { Button, Card, Field, Heading, Screen } from '../components/ui';
-import { colors, fontSize, spacing } from '../theme/theme';
+import { fontSize, spacing, type Palette } from '../theme/theme';
+import { useThemedStyles } from '../theme/theme-context';
 
 export default function LoginScreen() {
+  const styles = useThemedStyles(createStyles);
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,15 +75,16 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  link: {
-    marginTop: spacing.lg,
-    alignSelf: 'center',
-  },
-  linkText: {
-    color: colors.accentStrong,
-    fontSize: fontSize.sm,
-    fontWeight: '600',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.bg },
+    link: {
+      marginTop: spacing.lg,
+      alignSelf: 'center',
+    },
+    linkText: {
+      color: colors.accentStrong,
+      fontSize: fontSize.sm,
+      fontWeight: '600',
+    },
+  });

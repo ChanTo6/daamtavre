@@ -7,7 +7,8 @@ import { RequireAuth } from '../../components/require-auth';
 import { useToast } from '../../components/toast';
 import { Button, Card, Chip, Field, Heading, Muted, Screen } from '../../components/ui';
 import { messageOf } from '../../hooks/use-async';
-import { colors, fontSize, spacing } from '../../theme/theme';
+import { fontSize, spacing, type Palette } from '../../theme/theme';
+import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
 const PROJECT_TYPES = [ProjectType.LyricsOnly, ProjectType.BeatOnly, ProjectType.PartialBoth];
 
@@ -20,6 +21,8 @@ export default function CreateProjectScreen() {
 }
 
 function CreateProject() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -122,33 +125,34 @@ function CreateProject() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontWeight: '600',
-    marginBottom: spacing.sm,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.lg,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  switchLabel: {
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '600',
-  },
-  error: {
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    marginBottom: spacing.md,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    label: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+      fontWeight: '600',
+      marginBottom: spacing.sm,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      marginBottom: spacing.lg,
+    },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      marginBottom: spacing.lg,
+    },
+    switchLabel: {
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '600',
+    },
+    error: {
+      color: colors.danger,
+      fontSize: fontSize.sm,
+      marginBottom: spacing.md,
+    },
+  });

@@ -18,7 +18,8 @@ import {
   Screen,
 } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
-import { colors, fontSize, spacing } from '../../../theme/theme';
+import { fontSize, spacing, type Palette } from '../../../theme/theme';
+import { useThemedStyles } from '../../../theme/theme-context';
 
 export default function RequestsScreen() {
   return (
@@ -46,7 +47,10 @@ function Requests() {
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
   const { data, loading, error, reload } = useAsync(
-    useCallback((signal: AbortSignal) => collaborationApi.forProject(projectId, signal), [projectId]),
+    useCallback(
+      (signal: AbortSignal) => collaborationApi.forProject(projectId, signal),
+      [projectId],
+    ),
   );
 
   if (loading && !data) {
@@ -100,6 +104,7 @@ function RequestCard({
   request: CollaborationRequestDto;
   onChanged: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -147,32 +152,33 @@ function RequestCard({
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  name: {
-    flex: 1,
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '700',
-  },
-  message: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    lineHeight: 20,
-    marginTop: spacing.sm,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  action: {
-    flex: 1,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: spacing.xs,
+    },
+    name: {
+      flex: 1,
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '700',
+    },
+    message: {
+      color: colors.text,
+      fontSize: fontSize.sm,
+      lineHeight: 20,
+      marginTop: spacing.sm,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    action: {
+      flex: 1,
+    },
+  });

@@ -84,16 +84,26 @@ export const projects = {
 
 export const openProjects = {
   list: (
-    query: { projectType?: ProjectType; genre?: string; search?: string; page?: number },
+    query: {
+      projectType?: ProjectType;
+      genre?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    },
     signal?: AbortSignal,
   ) => api.get<PagedResult<MusicProjectSummaryDto>>('/open-projects', { ...query }, signal),
 };
 
 export const community = {
-  trending: (query: { projectType?: ProjectType; genre?: string; page?: number }, signal?: AbortSignal) =>
-    api.get<PagedResult<MusicProjectSummaryDto>>('/community/trending', { ...query }, signal),
-  topRated: (query: { projectType?: ProjectType; genre?: string; page?: number }, signal?: AbortSignal) =>
-    api.get<PagedResult<MusicProjectSummaryDto>>('/community/top-rated', { ...query }, signal),
+  trending: (
+    query: { projectType?: ProjectType; genre?: string; page?: number },
+    signal?: AbortSignal,
+  ) => api.get<PagedResult<MusicProjectSummaryDto>>('/community/trending', { ...query }, signal),
+  topRated: (
+    query: { projectType?: ProjectType; genre?: string; page?: number },
+    signal?: AbortSignal,
+  ) => api.get<PagedResult<MusicProjectSummaryDto>>('/community/top-rated', { ...query }, signal),
 };
 
 export const comments = {
@@ -115,9 +125,17 @@ export const ratings = {
 
 export const collaboration = {
   pendingSummary: (signal?: AbortSignal) =>
-    api.get<PendingCollaborationSummaryDto[]>('/collaboration-requests/pending-summary', undefined, signal),
+    api.get<PendingCollaborationSummaryDto[]>(
+      '/collaboration-requests/pending-summary',
+      undefined,
+      signal,
+    ),
   forProject: (projectId: number, signal?: AbortSignal) =>
-    api.get<CollaborationRequestDto[]>(`/projects/${projectId}/collaboration-requests`, undefined, signal),
+    api.get<CollaborationRequestDto[]>(
+      `/projects/${projectId}/collaboration-requests`,
+      undefined,
+      signal,
+    ),
   request: (projectId: number, message: string | null) =>
     api.post<CollaborationRequestDto>(`/projects/${projectId}/collaboration-requests`, { message }),
   accept: (id: number) => api.put<void>(`/collaboration-requests/${id}/accept`, {}),

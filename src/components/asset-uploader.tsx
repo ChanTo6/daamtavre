@@ -10,7 +10,8 @@ import {
   UPLOADABLE_ASSET_TYPES,
 } from '../api/types';
 import { messageOf } from '../hooks/use-async';
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import { fontSize, radius, spacing, type Palette } from '../theme/theme';
+import { useThemedStyles } from '../theme/theme-context';
 import { extensionOf, formatSize } from './format';
 import { useToast } from './toast';
 import { Button, Card, Chip, Field, Heading } from './ui';
@@ -31,6 +32,7 @@ export function AssetUploader({
   projectId: number;
   onUploaded: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const [assetType, setAssetType] = useState<AssetType>(AssetType.Lyrics);
   const [picked, setPicked] = useState<PickedFile | null>(null);
@@ -167,26 +169,27 @@ export function AssetUploader({
   );
 }
 
-const styles = StyleSheet.create({
-  typeRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  hint: {
-    color: colors.textFaint,
-    fontSize: fontSize.xs,
-    marginBottom: spacing.sm,
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    marginBottom: spacing.md,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.accent,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    typeRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+      marginBottom: spacing.sm,
+    },
+    hint: {
+      color: colors.textFaint,
+      fontSize: fontSize.xs,
+      marginBottom: spacing.sm,
+    },
+    progressTrack: {
+      height: 6,
+      backgroundColor: colors.surface2,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      marginBottom: spacing.md,
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: colors.accent,
+    },
+  });

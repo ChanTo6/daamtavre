@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CommentDto } from '../api/types';
-import { colors, fontSize, radius, spacing } from '../theme/theme';
+import { fontSize, radius, spacing, type Palette } from '../theme/theme';
+import { useTheme, useThemedStyles } from '../theme/theme-context';
 import { formatRelative } from './format';
 
 /**
@@ -22,6 +23,8 @@ export function CommentThread({
   onDelete: (comment: CommentDto) => void;
   depth?: number;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={depth > 0 ? styles.nested : undefined}>
       {comments.map((comment) => (
@@ -51,6 +54,8 @@ function CommentRow({
   onDelete: (comment: CommentDto) => void;
   depth: number;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const isMine = currentUserId !== null && comment.authorId === currentUserId;
 
@@ -106,41 +111,42 @@ function CommentRow({
   );
 }
 
-const styles = StyleSheet.create({
-  nested: {
-    marginLeft: spacing.lg,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.border,
-    paddingLeft: spacing.md,
-  },
-  comment: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.xs,
-  },
-  author: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-  },
-  timestamp: {
-    color: colors.textFaint,
-    fontWeight: '400',
-  },
-  content: {
-    color: colors.text,
-    fontSize: fontSize.base,
-    lineHeight: 21,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  action: {
-    color: colors.accentStrong,
-    fontSize: fontSize.xs,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    nested: {
+      marginLeft: spacing.lg,
+      borderLeftWidth: 2,
+      borderLeftColor: colors.border,
+      paddingLeft: spacing.md,
+    },
+    comment: {
+      backgroundColor: colors.surface2,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      gap: spacing.xs,
+    },
+    author: {
+      color: colors.text,
+      fontSize: fontSize.sm,
+      fontWeight: '700',
+    },
+    timestamp: {
+      color: colors.textFaint,
+      fontWeight: '400',
+    },
+    content: {
+      color: colors.text,
+      fontSize: fontSize.base,
+      lineHeight: 21,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: spacing.md,
+    },
+    action: {
+      color: colors.accentStrong,
+      fontSize: fontSize.xs,
+      fontWeight: '700',
+    },
+  });

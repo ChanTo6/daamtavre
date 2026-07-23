@@ -7,7 +7,8 @@ import { RequireAuth } from '../../../components/require-auth';
 import { useToast } from '../../../components/toast';
 import { Button, Card, Chip, Field, Heading, Muted, Screen } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
-import { colors, fontSize, spacing } from '../../../theme/theme';
+import { fontSize, spacing, type Palette } from '../../../theme/theme';
+import { useThemedStyles } from '../../../theme/theme-context';
 
 const DERIVATION_TYPES = [DerivationType.Continuation, DerivationType.Collaboration];
 
@@ -20,6 +21,7 @@ export default function ForkScreen() {
 }
 
 function Fork() {
+  const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
   const toast = useToast();
@@ -61,8 +63,9 @@ function Fork() {
         <Heading>Fork this project</Heading>
         {source.data ? (
           <Muted>
-            You&apos;re continuing &ldquo;{source.data.title}&rdquo; by {source.data.ownerDisplayName}.
-            Their approved files are copied into your fork and the original credit is kept.
+            You&apos;re continuing &ldquo;{source.data.title}&rdquo; by{' '}
+            {source.data.ownerDisplayName}. Their approved files are copied into your fork and the
+            original credit is kept.
           </Muted>
         ) : null}
 
@@ -106,22 +109,23 @@ function Fork() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontWeight: '600',
-    marginBottom: spacing.sm,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.lg,
-  },
-  error: {
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    marginBottom: spacing.md,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    label: {
+      color: colors.textMuted,
+      fontSize: fontSize.sm,
+      fontWeight: '600',
+      marginBottom: spacing.sm,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      marginBottom: spacing.lg,
+    },
+    error: {
+      color: colors.danger,
+      fontSize: fontSize.sm,
+      marginBottom: spacing.md,
+    },
+  });

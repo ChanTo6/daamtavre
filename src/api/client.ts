@@ -27,7 +27,9 @@ function extractMessage(body: unknown, status: number): string {
   if (typeof body === 'string' && body.trim()) return body.trim();
 
   if (Array.isArray(body) && body.length > 0) {
-    return body.filter((item) => typeof item === 'string').join('\n') || `Request failed (${status}).`;
+    return (
+      body.filter((item) => typeof item === 'string').join('\n') || `Request failed (${status}).`
+    );
   }
 
   if (body && typeof body === 'object') {
@@ -185,6 +187,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
-  postForm: <T>(path: string, formData: FormData) =>
-    request<T>(path, { method: 'POST', formData }),
+  postForm: <T>(path: string, formData: FormData) => request<T>(path, { method: 'POST', formData }),
 };

@@ -3,8 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../auth/auth-context';
 import { ToastProvider } from '../components/toast';
+import { NotificationsProvider } from '../notifications/notifications-context';
 import { RealtimeProvider } from '../realtime/realtime-context';
-import { colors } from '../theme/theme';
+import { ThemeProvider, useTheme } from '../theme/theme-context';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -13,31 +14,49 @@ export const unstable_settings = {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <RealtimeProvider>
-          <ToastProvider>
-            <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerStyle: { backgroundColor: colors.surface },
-                headerTintColor: colors.text,
-                headerTitleStyle: { fontWeight: '700' },
-                contentStyle: { backgroundColor: colors.bg },
-              }}
-            >
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="login" options={{ title: 'Sign in' }} />
-              <Stack.Screen name="register" options={{ title: 'Create account' }} />
-              <Stack.Screen name="project/[id]" options={{ title: 'Project' }} />
-              <Stack.Screen name="project/create" options={{ title: 'New project' }} />
-              <Stack.Screen name="project/[id]/fork" options={{ title: 'Fork project' }} />
-              <Stack.Screen name="project/[id]/requests" options={{ title: 'Collaboration requests' }} />
-              <Stack.Screen name="profile/[userId]" options={{ title: 'Profile' }} />
-              <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
-            </Stack>
-          </ToastProvider>
-        </RealtimeProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <NotificationsProvider>
+            <RealtimeProvider>
+              <ToastProvider>
+                <ThemedStack />
+              </ToastProvider>
+            </RealtimeProvider>
+          </NotificationsProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+/** Split out so it sits inside ThemeProvider and can read the active palette. */
+function ThemedStack() {
+  const { theme, colors } = useTheme();
+
+  return (
+    <>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.text,
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: colors.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ title: 'Sign in' }} />
+        <Stack.Screen name="register" options={{ title: 'Create account' }} />
+        <Stack.Screen name="search" options={{ title: 'Search' }} />
+        <Stack.Screen name="collaboration" options={{ title: 'Collaboration' }} />
+        <Stack.Screen name="project/[id]/index" options={{ title: 'Project' }} />
+        <Stack.Screen name="project/create" options={{ title: 'New project' }} />
+        <Stack.Screen name="project/[id]/edit" options={{ title: 'Edit project' }} />
+        <Stack.Screen name="project/[id]/fork" options={{ title: 'Fork project' }} />
+        <Stack.Screen name="project/[id]/requests" options={{ title: 'Collaboration requests' }} />
+        <Stack.Screen name="profile/[userId]" options={{ title: 'Profile' }} />
+        <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
+      </Stack>
+    </>
   );
 }

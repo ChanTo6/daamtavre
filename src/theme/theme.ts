@@ -1,9 +1,41 @@
 /**
- * Mirrors the design tokens in the web app's `src/styles.css` so the two clients read as
- * one product. The web app's fluid clamp() type scale has no RN equivalent, so those
- * collapse to fixed sizes here - phones don't span the viewport range that scale exists for.
+ * Mirrors the design tokens in the web app's `src/styles.css`, including its light-theme
+ * overrides, so the two clients read as one product. The web app's fluid clamp() type scale
+ * has no RN equivalent, so those collapse to fixed sizes here - phones don't span the
+ * viewport range that scale exists for.
  */
-export const colors = {
+export interface Palette {
+  bg: string;
+  surface: string;
+  surface2: string;
+  surfaceHover: string;
+  border: string;
+  borderStrong: string;
+
+  text: string;
+  textMuted: string;
+  textFaint: string;
+
+  accent: string;
+  accentStrong: string;
+  accentSoft: string;
+  accent2: string;
+  accent2Soft: string;
+
+  success: string;
+  successSoft: string;
+  warning: string;
+  warningSoft: string;
+  danger: string;
+  dangerSoft: string;
+  info: string;
+  infoSoft: string;
+
+  /** Text/icon colour that sits on top of a filled accent surface (e.g. primary buttons). */
+  onAccent: string;
+}
+
+export const darkPalette: Palette = {
   bg: '#0d0e12',
   surface: '#15171d',
   surface2: '#1b1e26',
@@ -29,7 +61,39 @@ export const colors = {
   dangerSoft: 'rgba(248, 113, 113, 0.16)',
   info: '#60a5fa',
   infoSoft: 'rgba(96, 165, 250, 0.16)',
-} as const;
+
+  onAccent: '#ffffff',
+};
+
+export const lightPalette: Palette = {
+  bg: '#f7f7fb',
+  surface: '#ffffff',
+  surface2: '#f1f2f6',
+  surfaceHover: '#e7e9ef',
+  border: '#e3e5ec',
+  borderStrong: '#cfd2dc',
+
+  text: '#16171b',
+  textMuted: '#5a5e69',
+  textFaint: '#8b8f99',
+
+  accent: '#7c3aed',
+  accentStrong: '#6d28d9',
+  accentSoft: 'rgba(124, 58, 237, 0.12)',
+  accent2: '#0d9488',
+  accent2Soft: 'rgba(13, 148, 136, 0.12)',
+
+  success: '#16a34a',
+  successSoft: 'rgba(22, 163, 74, 0.12)',
+  warning: '#d97706',
+  warningSoft: 'rgba(217, 119, 6, 0.12)',
+  danger: '#dc2626',
+  dangerSoft: 'rgba(220, 38, 38, 0.12)',
+  info: '#2563eb',
+  infoSoft: 'rgba(37, 99, 235, 0.12)',
+
+  onAccent: '#ffffff',
+};
 
 export const spacing = {
   xs: 4,

@@ -5,10 +5,19 @@ import { uploads as uploadsApi } from '../../api/endpoints';
 import { ASSET_TYPE_LABELS, AssetUploadStatus, type MyUploadDto } from '../../api/types';
 import { formatRelative, formatSize } from '../../components/format';
 import { RequireAuth } from '../../components/require-auth';
-import { CONTENT_MAX_WIDTH, Chip, EmptyState, ErrorState, Loading, Muted, Screen } from '../../components/ui';
+import {
+  CONTENT_MAX_WIDTH,
+  Chip,
+  EmptyState,
+  ErrorState,
+  Loading,
+  Muted,
+  Screen,
+} from '../../components/ui';
 import { usePagedList } from '../../hooks/use-paged-list';
 import { useAssetStatusEvents, useRealtime } from '../../realtime/realtime-context';
-import { colors, fontSize, radius, spacing } from '../../theme/theme';
+import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
+import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
 export default function UploadsScreen() {
   return (
@@ -19,6 +28,8 @@ export default function UploadsScreen() {
 }
 
 function MyUploads() {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const list = usePagedList(
     useCallback((page: number, signal: AbortSignal) => uploadsApi.mine(page, signal), []),
   );
@@ -72,6 +83,7 @@ function MyUploads() {
 }
 
 function UploadRow({ upload }: { upload: MyUploadDto }) {
+  const styles = useThemedStyles(createStyles);
   const status = upload.uploadStatus;
 
   return (
@@ -112,47 +124,48 @@ function UploadRow({ upload }: { upload: MyUploadDto }) {
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    width: '100%',
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignSelf: 'center',
-  },
-  offlineNote: {
-    marginBottom: spacing.md,
-  },
-  row: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    marginBottom: spacing.sm,
-    gap: spacing.xs,
-  },
-  rowPressed: {
-    backgroundColor: colors.surfaceHover,
-  },
-  rowHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  fileName: {
-    flex: 1,
-    color: colors.text,
-    fontSize: fontSize.base,
-    fontWeight: '600',
-  },
-  meta: {
-    color: colors.textFaint,
-    fontSize: fontSize.xs,
-  },
-  rejection: {
-    color: colors.danger,
-    fontSize: fontSize.xs,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      width: '100%',
+      maxWidth: CONTENT_MAX_WIDTH,
+      alignSelf: 'center',
+    },
+    offlineNote: {
+      marginBottom: spacing.md,
+    },
+    row: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.lg,
+      marginBottom: spacing.sm,
+      gap: spacing.xs,
+    },
+    rowPressed: {
+      backgroundColor: colors.surfaceHover,
+    },
+    rowHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    fileName: {
+      flex: 1,
+      color: colors.text,
+      fontSize: fontSize.base,
+      fontWeight: '600',
+    },
+    meta: {
+      color: colors.textFaint,
+      fontSize: fontSize.xs,
+    },
+    rejection: {
+      color: colors.danger,
+      fontSize: fontSize.xs,
+    },
+  });
