@@ -1,12 +1,13 @@
-import { Link, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   collaboration as collaborationApi,
   comments as commentsApi,
   projects as projectsApi,
   ratings as ratingsApi,
 } from '../../../api/endpoints';
+import { downloadAsset } from '../../../api/download';
 import {
   ASSET_TYPE_LABELS,
   AssetUploadStatus,
@@ -40,6 +41,7 @@ import {
   Screen,
 } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
+import { useRefreshOnFocus } from '../../../hooks/use-refresh-on-focus';
 import { useAssetStatusEvents } from '../../../realtime/realtime-context';
 import { fontSize, radius, spacing, type Palette } from '../../../theme/theme';
 import { useThemedStyles } from '../../../theme/theme-context';
@@ -94,12 +96,8 @@ export default function ProjectDetailScreen() {
     ),
   );
 
-  // Coming back from the fork/requests screens can change what this screen should show.
-  useFocusEffect(
-    useCallback(() => {
-      reload(true);
-    }, [reload]),
-  );
+  // Coming back from the edit/fork/requests screens can change what this screen shows.
+  useRefreshOnFocus(useCallback(() => reload(true), [reload]));
 
   if (loading && !data) {
     return (
@@ -485,20 +483,18 @@ function RatingSection({
 function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: number }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
   const approved = asset.uploadStatus === AssetUploadStatus.Approved;
 
   const download = async () => {
-    const url = projectsApi.assetDownloadUrl(projectId, asset.id);
-    // The download endpoint is [AllowAnonymous] for published projects, so handing the URL
-    // to the OS browser works without needing to pass the bearer token along. A private
-    // project's file would 404 there - the button is only offered on approved assets, and
-    // the sharing model means anything visible here is visible to that browser too.
-    const canOpen = await Linking.canOpenURL(url);
-    if (!canOpen) {
-      toast.show('Could not open the download link.', 'error');
-      return;
+    setDownloading(true);
+    try {
+      await downloadAsset(projectsApi.assetDownloadUrl(projectId, asset.id), asset.fileName);
+    } catch (caught) {
+      toast.show(messageOf(caught), 'error');
+    } finally {
+      setDownloading(false);
     }
-    await Linking.openURL(url);
   };
 
   return (
@@ -527,7 +523,12 @@ function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: num
       {approved ? (
         <>
           <View style={{ height: spacing.sm }} />
-          <Button label="Download" variant="secondary" onPress={() => void download()} />
+          <Button
+            label="Download"
+            variant="secondary"
+            busy={downloading}
+            onPress={() => void download()}
+          />
         </>
       ) : null}
     </Card>

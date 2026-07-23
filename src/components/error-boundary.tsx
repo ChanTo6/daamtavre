@@ -1,0 +1,62 @@
+import type { ErrorBoundaryProps } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { fontSize, radius, spacing, darkPalette } from '../theme/theme';
+import { Button } from './ui';
+
+/**
+ * Rendered by expo-router when a screen throws. Deliberately does not use ThemeProvider:
+ * the crash may well be *in* a provider, so this has to stand on its own. It uses the dark
+ * palette directly, which is the app's default.
+ *
+ * The message is shown rather than hidden because there is nowhere else for a user to
+ * report from - there is no crash reporter wired up yet (see the README).
+ */
+export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Something broke</Text>
+      <Text style={styles.body}>
+        This screen hit an error it couldn&apos;t recover from on its own.
+      </Text>
+
+      <ScrollView style={styles.detailBox}>
+        <Text style={styles.detail}>{error.message}</Text>
+      </ScrollView>
+
+      <Button label="Try again" onPress={() => void retry()} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: darkPalette.bg,
+    padding: spacing.xl,
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  title: {
+    color: darkPalette.text,
+    fontSize: fontSize.xl,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  body: {
+    color: darkPalette.textMuted,
+    fontSize: fontSize.base,
+    textAlign: 'center',
+  },
+  detailBox: {
+    maxHeight: 160,
+    backgroundColor: darkPalette.surface2,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginVertical: spacing.md,
+  },
+  detail: {
+    color: darkPalette.danger,
+    fontSize: fontSize.xs,
+    fontFamily: 'monospace',
+  },
+});

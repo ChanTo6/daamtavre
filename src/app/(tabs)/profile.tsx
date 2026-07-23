@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { profiles } from '../../api/endpoints';
@@ -8,6 +8,7 @@ import { ProfileBody } from '../../components/profile-body';
 import { RequireAuth } from '../../components/require-auth';
 import { Button, Card, Divider, ErrorState, Loading, Screen } from '../../components/ui';
 import { useAsync } from '../../hooks/use-async';
+import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus';
 import { useNotifications } from '../../notifications/notifications-context';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
@@ -29,7 +30,7 @@ function MyProfile() {
     useCallback((signal: AbortSignal) => profiles.me(signal), []),
   );
 
-  useFocusEffect(
+  useRefreshOnFocus(
     useCallback(() => {
       reload(true);
       refreshNotifications();

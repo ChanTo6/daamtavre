@@ -84,7 +84,14 @@ export function AssetUploader({
     if (Platform.OS === 'web') {
       // On web the picker hands back a real File; RN's { uri, name, type } shape is a
       // React Native-only convention that the browser's FormData does not understand.
-      if (picked.file) form.append('file', picked.file);
+      // Without the File there is nothing to send, and posting an empty form would surface
+      // as the server's generic "A file must be provided" rather than something actionable.
+      if (!picked.file) {
+        setUploading(false);
+        setError("This browser didn't hand back the file. Pick it again.");
+        return;
+      }
+      form.append('file', picked.file);
     } else {
       form.append('file', {
         uri: picked.uri,

@@ -11,6 +11,13 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
+/**
+ * expo-router renders this instead of unmounting the whole tree when a screen throws
+ * during render. Without it a release build shows a blank white screen with no way back -
+ * the dev-only red box does not ship.
+ */
+export { AppErrorBoundary as ErrorBoundary } from '../components/error-boundary';
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>

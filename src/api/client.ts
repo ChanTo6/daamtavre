@@ -141,7 +141,16 @@ export function uploadWithProgress<T>(
 
   const promise = new Promise<T>((resolve, reject) => {
     void (async () => {
-      const token = await readToken();
+      // Without this catch, a failed keychain read would reject the inner async function
+      // with nobody listening - the outer promise would never settle and the upload button
+      // would sit spinning forever.
+      let token: string | null;
+      try {
+        token = await readToken();
+      } catch {
+        reject(new ApiError(0, 'Could not read your session. Please sign in again.'));
+        return;
+      }
 
       xhr.open('POST', `${API_BASE}${path}`);
       xhr.setRequestHeader('Accept', 'application/json');

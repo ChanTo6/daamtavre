@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { collaboration as collaborationApi, projects as projectsApi } from '../api/endpoints';
@@ -22,6 +22,7 @@ import {
   Screen,
 } from '../components/ui';
 import { messageOf, useAsync } from '../hooks/use-async';
+import { useRefreshOnFocus } from '../hooks/use-refresh-on-focus';
 import { useNotifications } from '../notifications/notifications-context';
 import { fontSize, spacing, type Palette } from '../theme/theme';
 import { useThemedStyles } from '../theme/theme-context';
@@ -57,11 +58,7 @@ function Collaboration() {
     markSeen();
   }, [markSeen]);
 
-  useFocusEffect(
-    useCallback(() => {
-      reload(true);
-    }, [reload]),
-  );
+  useRefreshOnFocus(useCallback(() => reload(true), [reload]));
 
   if (loading && !data) {
     return (

@@ -9,6 +9,7 @@ import { ProjectList } from '../../components/project-list';
 import { Button, Chip, Screen } from '../../components/ui';
 import { useDebounced } from '../../hooks/use-debounced';
 import { usePagedList } from '../../hooks/use-paged-list';
+import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus';
 import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
@@ -52,23 +53,26 @@ export default function ProjectsScreen() {
 
   const { refresh } = list;
 
-  // Coming back from creating, publishing or deleting a project has to re-run both the
-  // list and the counters - neither is pushed, and the detail screen is a sibling route.
+  // Coming back from creating, publishing or deleting a project has to re-run the list -
+  // it isn't pushed, and the detail screen is a sibling route. The hook skips the first
+  // focus because usePagedList has already fetched by then.
+  useRefreshOnFocus(refresh);
+
+  // The counters have no loader of their own, so unlike the list they do need the first
+  // focus as well as every later one.
   useFocusEffect(
     useCallback(() => {
+      if (!user) return;
       const controller = new AbortController();
-      refresh();
-      if (user) {
-        dashboard
-          .summary(controller.signal)
-          .then(setSummary)
-          .catch(() => {
-            // The counters are decoration on top of the list; a failure here shouldn't
-            // surface an error over a screen that is otherwise fine.
-          });
-      }
+      dashboard
+        .summary(controller.signal)
+        .then(setSummary)
+        .catch(() => {
+          // The counters are decoration on top of the list; a failure here shouldn't
+          // surface an error over a screen that is otherwise fine.
+        });
       return () => controller.abort();
-    }, [refresh, user]),
+    }, [user]),
   );
 
   return (
