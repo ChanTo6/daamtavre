@@ -127,8 +127,24 @@ builder.Services
         {
             OnMessageReceived = context =>
             {
-                if (string.IsNullOrEmpty(context.Token) &&
-                    context.Request.Cookies.TryGetValue(CookieNames.AccessToken, out var cookieToken))
+                if (!string.IsNullOrEmpty(context.Token))
+                {
+                    return Task.CompletedTask;
+                }
+
+                // The browser WebSocket API can't set an Authorization header, so SignalR
+                // clients that authenticate with a bearer token (the Expo app - it has no
+                // cookie jar) put it in the query string instead. Restricted to the hub
+                // path: accepting tokens from the query string on ordinary endpoints would
+                // leak them into access logs, proxy logs and Referer headers.
+                var queryToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(queryToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = queryToken;
+                    return Task.CompletedTask;
+                }
+
+                if (context.Request.Cookies.TryGetValue(CookieNames.AccessToken, out var cookieToken))
                 {
                     context.Token = cookieToken;
                 }
@@ -288,7 +304,7 @@ builder.Services.AddCors(options =>
         if (allowedOrigins.Length > 0)
         {
             policy.WithOrigins(allowedOrigins)
-                .WithHeaders("Content-Type", "Authorization", "X-XSRF-TOKEN")
+                .WithHeaders("Content-Type", "Authorization", "X-XSRF-TOKEN", "X-Client-Type")
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
                 .AllowCredentials();
         }
@@ -467,6 +483,19 @@ app.MapHealthChecks("/health");
 // with 401 before ever reaching this middleware, so the cookie never gets set.
 app.Use(async (context, next) =>
 {
+    // CSRF is a cookie-ambient-authority problem: it only exists because a browser attaches
+    // the auth cookie to a cross-site request automatically. A client that authenticates by
+    // explicitly setting an Authorization: Bearer header (the Expo app) can't be tricked into
+    // doing so from another origin, so the token dance is pure friction there - and the
+    // SignalR JS client, which never sends the X-XSRF-TOKEN header, would otherwise get a 403
+    // on its negotiate POST and never establish a connection at all.
+    if (context.Request.Headers.Authorization.ToString()
+            .StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        await next();
+        return;
+    }
+
     var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
 
     // This middleware calls ValidateRequestAsync directly instead of going through MVC's

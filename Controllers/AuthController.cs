@@ -16,6 +16,9 @@ namespace daamtavre.api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
+    public const string ClientTypeHeader = "X-Client-Type";
+    public const string NativeClientType = "native";
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly ITokenService _tokenService;
@@ -63,13 +66,7 @@ public class AuthController : ControllerBase
         }
 
         _logger.LogInformation("User {UserId} registered", user.Id);
-        SetAuthCookie(_tokenService.CreateToken(user));
-        return Ok(new AuthResponse
-        {
-            UserId = user.Id,
-            Email = user.Email!,
-            DisplayName = user.DisplayName
-        });
+        return Ok(IssueSession(user));
     }
 
     [HttpPost("login")]
@@ -100,13 +97,7 @@ public class AuthController : ControllerBase
         }
 
         _logger.LogInformation("User {UserId} logged in", user.Id);
-        SetAuthCookie(_tokenService.CreateToken(user));
-        return Ok(new AuthResponse
-        {
-            UserId = user.Id,
-            Email = user.Email!,
-            DisplayName = user.DisplayName
-        });
+        return Ok(IssueSession(user));
     }
 
     [HttpPost("logout")]
@@ -141,6 +132,32 @@ public class AuthController : ControllerBase
             Email = email,
             DisplayName = displayName
         });
+    }
+
+    /// <summary>Native clients (the Expo app on iOS/Android) have no cookie jar and no CSRF
+    /// exposure, so they identify themselves with this header and get the JWT in the response
+    /// body to send back as an Authorization: Bearer header. Browsers keep the existing
+    /// HttpOnly-cookie flow - handing the token to page scripts there would make it stealable
+    /// by an XSS payload, which is exactly what the cookie design avoids.</summary>
+    private bool IsNativeClient =>
+        string.Equals(Request.Headers[ClientTypeHeader], NativeClientType, StringComparison.OrdinalIgnoreCase);
+
+    private AuthResponse IssueSession(ApplicationUser user)
+    {
+        var token = _tokenService.CreateToken(user);
+
+        if (!IsNativeClient)
+        {
+            SetAuthCookie(token);
+        }
+
+        return new AuthResponse
+        {
+            UserId = user.Id,
+            Email = user.Email!,
+            DisplayName = user.DisplayName,
+            AccessToken = IsNativeClient ? token : null
+        };
     }
 
     private void SetAuthCookie(string token)
