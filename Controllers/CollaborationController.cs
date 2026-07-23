@@ -72,7 +72,11 @@ public class CollaborationController : ControllerBase
     public async Task<ActionResult<CollaborationRequestDto>> CreateRequest(int projectId, CreateCollaborationRequestRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
-        if (project is null)
+
+        // Was missing: without the visibility check anyone could walk the id range asking to
+        // collaborate on unpublished drafts, and tell from the response whether each id
+        // existed and who owned it.
+        if (project is null || !await _access.CanViewAsync(project, CurrentUserId))
         {
             return NotFound();
         }
@@ -80,6 +84,18 @@ public class CollaborationController : ControllerBase
         if (project.OwnerId == CurrentUserId)
         {
             return BadRequest("You cannot request to collaborate on your own project.");
+        }
+
+        // Blocking has to stop the interaction, not just hide the comments - otherwise the
+        // person you blocked can still put a request in front of you.
+        var blockedByOwner = await _context.UserBlocks
+            .AnyAsync(b => b.BlockerId == project.OwnerId && b.BlockedId == CurrentUserId);
+
+        if (blockedByOwner)
+        {
+            // Deliberately the same answer the owner's own project would give a stranger:
+            // confirming the block would just tell them to try from another account.
+            return NotFound();
         }
 
         var alreadyRequested = await _context.CollaborationRequests

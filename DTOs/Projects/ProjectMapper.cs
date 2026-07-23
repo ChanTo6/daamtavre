@@ -60,7 +60,6 @@ public static class ProjectMapper
         Id = asset.Id,
         AssetType = asset.AssetType,
         FileName = asset.FileName,
-        FilePath = asset.FilePath,
         ContentType = asset.ContentType,
         FileSizeBytes = asset.FileSizeBytes,
         Notes = asset.Notes,

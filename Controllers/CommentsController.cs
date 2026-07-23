@@ -131,7 +131,15 @@ public class CommentsController : ControllerBase
             return NotFound();
         }
 
-        if (comment.AuthorId != CurrentUserId)
+        // The author, or the owner of the project it sits on. An owner who can't remove an
+        // abusive comment from their own project has to wait for a moderator, which is not a
+        // reasonable answer for the person it's aimed at.
+        var projectOwnerId = await _context.MusicProjects
+            .Where(p => p.Id == projectId)
+            .Select(p => p.OwnerId)
+            .FirstOrDefaultAsync();
+
+        if (comment.AuthorId != CurrentUserId && projectOwnerId != CurrentUserId)
         {
             return Forbid();
         }

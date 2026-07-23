@@ -65,6 +65,22 @@ public class AuthController : ControllerBase
         {
             _logger.LogInformation("Registration failed for {Email}: {Errors}",
                 request.Email, string.Join("; ", result.Errors.Select(e => e.Description)));
+
+            // Identity's DuplicateEmail/DuplicateUserName errors say outright that an address
+            // is already registered, which lets anyone test a list of addresses against the
+            // site. Password-quality errors are safe to return - they describe what the caller
+            // sent, not who else exists - so only the duplicate ones are generalized.
+            var duplicated = result.Errors.Any(e =>
+                e.Code is "DuplicateEmail" or "DuplicateUserName");
+
+            if (duplicated)
+            {
+                return BadRequest(new[]
+                {
+                    "That email can't be used. If you already have an account, sign in or reset your password."
+                });
+            }
+
             return BadRequest(result.Errors.Select(e => e.Description));
         }
 
@@ -103,11 +119,20 @@ public class AuthController : ControllerBase
         return Ok(await IssueSessionAsync(user));
     }
 
+    /// <summary>Ends the session. Native clients should send the refresh token they hold:
+    /// clearing it locally isn't enough, because a copy captured elsewhere would otherwise
+    /// stay usable for the full refresh lifetime after the user thought they'd signed out.</summary>
     [HttpPost("logout")]
     [Authorize]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
         _logger.LogInformation("User {UserId} logged out", User.FindFirstValue(ClaimTypes.NameIdentifier));
+
+        if (!string.IsNullOrWhiteSpace(request?.RefreshToken))
+        {
+            await _refreshTokens.RevokeAsync(request.RefreshToken);
+        }
+
         Response.Cookies.Delete(CookieNames.AccessToken, new CookieOptions
         {
             Path = "/",
@@ -147,7 +172,8 @@ public class AuthController : ControllerBase
 
     private async Task<AuthResponse> IssueSessionAsync(ApplicationUser user)
     {
-        var token = _tokenService.CreateToken(user);
+        var roles = await _userManager.GetRolesAsync(user);
+        var token = _tokenService.CreateToken(user, roles);
 
         if (!IsNativeClient)
         {

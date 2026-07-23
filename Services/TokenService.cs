@@ -17,7 +17,7 @@ public class TokenService : ITokenService
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string CreateToken(ApplicationUser user)
+    public string CreateToken(ApplicationUser user, IEnumerable<string>? roles = null)
     {
         var claims = new List<Claim>
         {
@@ -27,6 +27,15 @@ public class TokenService : ITokenService
             new(ClaimTypes.Name, user.UserName ?? string.Empty),
             new("displayName", user.DisplayName)
         };
+
+        // Without these, [Authorize(Roles = ...)] can never match: JwtBearer builds the
+        // principal purely from the token, so a role that isn't in the token doesn't exist
+        // as far as authorization is concerned. Every caller must pass the user's current
+        // roles - the default is null only so the existing unit tests keep compiling.
+        foreach (var role in roles ?? [])
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

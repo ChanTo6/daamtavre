@@ -3,6 +3,7 @@ using System.Text;
 using daamtavre.api.Configuration;
 using daamtavre.api.Data;
 using daamtavre.api.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -12,17 +13,20 @@ public class RefreshTokenService : IRefreshTokenService
 {
     private readonly ApplicationDbContext _context;
     private readonly ITokenService _tokenService;
+    private readonly UserManager<ApplicationUser> _userManager;
     private readonly JwtSettings _jwtSettings;
     private readonly ILogger<RefreshTokenService> _logger;
 
     public RefreshTokenService(
         ApplicationDbContext context,
         ITokenService tokenService,
+        UserManager<ApplicationUser> userManager,
         IOptions<JwtSettings> jwtSettings,
         ILogger<RefreshTokenService> logger)
     {
         _context = context;
         _tokenService = tokenService;
+        _userManager = userManager;
         _jwtSettings = jwtSettings.Value;
         _logger = logger;
     }
@@ -98,7 +102,11 @@ public class RefreshTokenService : IRefreshTokenService
         stored.ReplacedByTokenId = replacement.Id;
         await _context.SaveChangesAsync();
 
-        return new RefreshResult(_tokenService.CreateToken(stored.User), newToken, stored.User);
+        // Roles are re-read rather than carried over, so revoking someone's moderator role
+        // takes effect at their next refresh instead of persisting in reissued tokens.
+        var roles = await _userManager.GetRolesAsync(stored.User);
+
+        return new RefreshResult(_tokenService.CreateToken(stored.User, roles), newToken, stored.User);
     }
 
     public async Task RevokeAsync(string refreshToken)

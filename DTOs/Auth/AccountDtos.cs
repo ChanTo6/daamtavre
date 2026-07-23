@@ -8,6 +8,13 @@ public class RefreshRequest
     public string RefreshToken { get; set; } = string.Empty;
 }
 
+public class LogoutRequest
+{
+    /// <summary>Optional: browsers have no refresh token to surrender. Native clients should
+    /// send theirs so it is revoked server-side rather than merely forgotten locally.</summary>
+    public string? RefreshToken { get; set; }
+}
+
 public class ForgotPasswordRequest
 {
     [Required, EmailAddress]
