@@ -90,14 +90,31 @@ one Projects tab where the "only mine" toggle brings the dashboard counters with
 Light/dark theming uses the same palette as the web app and the same default (dark); the
 toggle lives on the Profile screen rather than in the nav.
 
-## Not built yet
+## Before submitting to Play
 
-These are API gaps rather than client ones — all are required before an App Store or Play
-submission for an app with user accounts and user-generated content:
+The code side of the store requirements is done — account deletion, reporting, blocking,
+password reset and the in-app privacy policy link all exist. What's left is configuration
+and paperwork:
 
-- **Account deletion** — no endpoint exists (Apple 5.1.1(v) and Play both require it).
-- **Report / block / moderation** — the API registers Identity roles but never uses them.
-- **Password reset & email confirmation** — no endpoints.
+1. **Set the production config** in `eas.json`: replace `REPLACE_WITH_PRODUCTION_API_ORIGIN`
+   and `REPLACE_WITH_PRIVACY_POLICY_URL`, and publish an actual privacy policy covering the
+   email address, display name and uploaded files the app collects.
+2. **Name a moderator** on the API: `Admin__Emails__0` must be an address that has already
+   registered, otherwise reports pile up with nobody able to review them — Play requires
+   reports to be acted on, not just collected.
+3. **Configure SMTP** on the API (`Smtp__Host` and friends). Production refuses to start
+   without it, since password reset would otherwise promise an email it never sends.
+4. **`eas init`** to attach a project id, then `eas build --profile production --platform android`.
+5. **Fill in the Data safety form**: email address, display name, and user-uploaded audio
+   and documents.
+
+## Still missing
+
 - **Push notifications** — SignalR only delivers while the app is open; background delivery
   needs FCM/APNs.
-- **Project versions** are read-only here; creating a version is web-only so far.
+- **Crash reporting** — the API and web app use Sentry; this one has none, so production
+  crashes are invisible.
+- **Creating project versions** is web-only; the app lists them read-only.
+- **Uploads live on the API's local disk**, which keeps the API single-instance. Moving to
+  S3/Blob storage is the prerequisite for scaling out.
+- **Real icons** — the tab bar uses emoji, which works but isn't brand-quality.
