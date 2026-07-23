@@ -72,10 +72,23 @@ src/
   components/   UI kit, project card/list, comment thread, asset uploader, toasts
   theme/        design tokens mirroring the web app's CSS custom properties
   app/          expo-router routes
-    (tabs)/     discover · community · my projects · uploads · profile
-    project/    [id] detail · create · [id]/fork · [id]/requests
+    (tabs)/     discover · community · projects · uploads · profile
+    search      global search (all projects + open projects)
+    collaboration  your projects and the requests on them
+    project/    [id] detail · create · [id]/edit · [id]/fork · [id]/requests
     profile/    [userId] · edit
 ```
+
+## Relationship to the Angular app
+
+Feature parity is deliberate: everything `daamtavre-front` does, this does. Navigation is
+the one place they differ — the web nav has nine links and a persistent search box, which
+doesn't fit a phone. So search and collaboration are pushed behind header actions in the
+tab bar, and the web app's separate `/dashboard` and `/projects` screens are merged into
+one Projects tab where the "only mine" toggle brings the dashboard counters with it.
+
+Light/dark theming uses the same palette as the web app and the same default (dark); the
+toggle lives on the Profile screen rather than in the nav.
 
 ## Not built yet
 
