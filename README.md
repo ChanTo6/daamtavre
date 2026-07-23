@@ -1,0 +1,90 @@
+# daamtavre-mobile
+
+Expo (React Native) client for daamtavre — one codebase running on **Android, iOS and web**,
+talking to the same `daamtavre-api` as the Angular app.
+
+## Configuration
+
+| Variable | Required | Notes |
+|---|---|---|
+| `EXPO_PUBLIC_API_BASE` | Release builds | Origin of the API, no trailing slash and no `/api` suffix (e.g. `https://api.daamtavre.ge`). Inlined into the bundle at build time, so it must be reachable **from the device**. |
+
+Copy `.env.example` to `.env` and fill it in. Left unset during development, the app falls
+back to the API's `http` launch profile (`http://localhost:5031`, or `http://10.0.2.2:5031`
+on the Android emulator). A release build with no value set throws at startup rather than
+failing later with an opaque network error — same fail-fast approach as the API and the
+Angular app.
+
+**Testing on a physical phone:** `localhost` means the phone itself. Set
+`EXPO_PUBLIC_API_BASE` to your machine's LAN IP (`http://192.168.x.x:5031`) and start the
+API with `ASPNETCORE_URLS=http://0.0.0.0:5031` so it listens beyond loopback.
+
+## Running
+
+```bash
+npm install
+npm run android   # Android emulator or connected device
+npm run ios       # iOS simulator (macOS only)
+npm run web       # browser at http://localhost:8081
+```
+
+The API must be running alongside it. `http://localhost:8081` is already in the API's
+development CORS allow-list (`appsettings.Development.json`); add the real origin to
+`Cors:AllowedOrigins` before deploying the web build anywhere else.
+
+```bash
+npm run typecheck    # tsc --noEmit
+npm run build:web    # static web export into dist/
+```
+
+## How auth works here
+
+Native apps have no cookie jar, so this client sends `X-Client-Type: native` on every
+request and the API returns the JWT in the response body instead of an HttpOnly cookie.
+The token is stored in the device Keychain/Keystore via `expo-secure-store` (localStorage
+on web) and sent as `Authorization: Bearer …`.
+
+Because a bearer token can't be attached to a cross-site request automatically, CSRF does
+not apply, and the API skips its antiforgery check for bearer-authenticated requests. The
+Angular app's HttpOnly-cookie flow is untouched — it still requires `X-XSRF-TOKEN`.
+
+There is no refresh token, so **sessions end after 60 minutes** (`Jwt:ExpiryMinutes`) and
+the user is asked to sign in again. Adding refresh tokens to the API is the single biggest
+mobile-UX improvement available.
+
+## Realtime
+
+`RealtimeProvider` connects to the API's SignalR `upload-status` hub whenever there is a
+session, and pushes virus-scan results into the project detail and uploads screens. The
+browser WebSocket API can't set headers, so SignalR passes the token as an `access_token`
+query parameter, which the API accepts only under `/hubs`.
+
+If the connection drops, the uploads screen says so and falls back to pull-to-refresh.
+
+## Structure
+
+```
+src/
+  api/          types (mirroring the API's DTOs/enums), fetch client, endpoint wrappers
+  auth/         token storage (Keychain/Keystore/localStorage) + AuthProvider
+  realtime/     SignalR hub connection and event subscription
+  hooks/        useAsync, usePagedList, useDebounced
+  components/   UI kit, project card/list, comment thread, asset uploader, toasts
+  theme/        design tokens mirroring the web app's CSS custom properties
+  app/          expo-router routes
+    (tabs)/     discover · community · my projects · uploads · profile
+    project/    [id] detail · create · [id]/fork · [id]/requests
+    profile/    [userId] · edit
+```
+
+## Not built yet
+
+These are API gaps rather than client ones — all are required before an App Store or Play
+submission for an app with user accounts and user-generated content:
+
+- **Account deletion** — no endpoint exists (Apple 5.1.1(v) and Play both require it).
+- **Report / block / moderation** — the API registers Identity roles but never uses them.
+- **Password reset & email confirmation** — no endpoints.
+- **Push notifications** — SignalR only delivers while the app is open; background delivery
+  needs FCM/APNs.
+- **Project versions** are read-only here; creating a version is web-only so far.
