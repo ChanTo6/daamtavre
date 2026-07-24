@@ -24,6 +24,7 @@ public class AccountController : ControllerBase
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IAccountDeletionService _deletion;
     private readonly IEmailSender _emailSender;
+    private readonly ITokenRevocationService _revocations;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AccountController> _logger;
 
@@ -32,6 +33,7 @@ public class AccountController : ControllerBase
         IRefreshTokenService refreshTokens,
         IAccountDeletionService deletion,
         IEmailSender emailSender,
+        ITokenRevocationService revocations,
         IConfiguration configuration,
         ILogger<AccountController> logger)
     {
@@ -39,6 +41,7 @@ public class AccountController : ControllerBase
         _refreshTokens = refreshTokens;
         _deletion = deletion;
         _emailSender = emailSender;
+        _revocations = revocations;
         _configuration = configuration;
         _logger = logger;
     }
@@ -130,8 +133,13 @@ public class AccountController : ControllerBase
         }
 
         // A reset is how someone recovers a compromised account, so every existing session
-        // has to end with it.
+        // has to end with it - including whatever the attacker is currently holding. The
+        // security stamp alone does nothing here (nothing validates it against a JWT), so
+        // the revocation list is what actually cuts them off.
         await _userManager.UpdateSecurityStampAsync(user);
+        _revocations.RevokeTokensIssuedBefore(user.Id);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+
         _logger.LogInformation("Password reset completed for user {UserId}", user.Id);
 
         return NoContent();
@@ -177,16 +185,39 @@ public class AccountController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Builds the emailed reset link.
+    ///
+    /// This must be an https:// URL, never a custom scheme like daamtavre://. Custom schemes
+    /// are not exclusive on Android: any installed app may register the same one, and the
+    /// system will happily offer it the link - so a malicious app could harvest password
+    /// reset tokens straight out of a user's inbox. An https link can only be claimed by an
+    /// app that proves it owns the domain (Android App Links / iOS Universal Links), and
+    /// falls back to the browser rather than to an attacker if it can't be.
+    /// </summary>
     private string BuildResetUrl(string email, string token)
     {
-        // Points at whichever client is configured; the app registers the same scheme so a
-        // link opens straight into it rather than bouncing through a browser.
-        var baseUrl = _configuration["PasswordReset:UrlTemplate"];
+        var template = _configuration["PasswordReset:UrlTemplate"];
 
-        return string.IsNullOrWhiteSpace(baseUrl)
-            ? $"(no PasswordReset:UrlTemplate configured) token={token}"
-            : baseUrl
-                .Replace("{token}", Uri.EscapeDataString(token))
-                .Replace("{email}", Uri.EscapeDataString(email));
+        if (string.IsNullOrWhiteSpace(template))
+        {
+            return $"(no PasswordReset:UrlTemplate configured) token={token}";
+        }
+
+        if (!template.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Refusing to send is the safe failure: a reset email nobody receives is a
+            // support ticket, whereas one delivered over a hijackable scheme is a breach.
+            _logger.LogError(
+                "PasswordReset:UrlTemplate must be an https:// URL - custom schemes can be claimed " +
+                "by any app on Android. No reset link was sent.");
+
+            throw new InvalidOperationException(
+                "PasswordReset:UrlTemplate must be an https:// URL.");
+        }
+
+        return template
+            .Replace("{token}", Uri.EscapeDataString(token))
+            .Replace("{email}", Uri.EscapeDataString(email));
     }
 }

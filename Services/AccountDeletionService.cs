@@ -32,17 +32,20 @@ public class AccountDeletionService : IAccountDeletionService
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IFileStorageService _fileStorage;
+    private readonly ITokenRevocationService _revocations;
     private readonly ILogger<AccountDeletionService> _logger;
 
     public AccountDeletionService(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         IFileStorageService fileStorage,
+        ITokenRevocationService revocations,
         ILogger<AccountDeletionService> logger)
     {
         _context = context;
         _userManager = userManager;
         _fileStorage = fileStorage;
+        _revocations = revocations;
         _logger = logger;
     }
 
@@ -76,9 +79,11 @@ public class AccountDeletionService : IAccountDeletionService
 
         await _userManager.UpdateSecurityStampAsync(user);
 
-        // Access tokens already issued stay valid until they expire (at most Jwt:ExpiryMinutes)
-        // because they are not checked against the database. Refresh tokens are, so revoking
-        // them caps the window at that expiry instead of the refresh lifetime.
+        // Kills the access tokens already in the wild. Without this the account would stay
+        // usable for up to Jwt:ExpiryMinutes after the user asked for it to be deleted.
+        _revocations.RevokeTokensIssuedBefore(userId);
+
+        // Refresh tokens are database-backed, so they are revoked directly.
         var refreshTokens = await _context.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ToListAsync();

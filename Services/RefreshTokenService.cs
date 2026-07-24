@@ -122,7 +122,7 @@ public class RefreshTokenService : IRefreshTokenService
         await _context.SaveChangesAsync();
     }
 
-    private async Task RevokeAllForUserAsync(string userId)
+    public async Task RevokeAllForUserAsync(string userId)
     {
         var active = await _context.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)

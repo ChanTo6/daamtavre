@@ -1,4 +1,5 @@
 using System.Net;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using daamtavre.api.Configuration;
@@ -119,7 +120,12 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtSettings.Issuer,
             ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key)),
+
+            // The default allows five minutes of clock drift, which quietly extends every
+            // token's life by that much. Thirty seconds is plenty between a server and a
+            // phone that both sync time from the network.
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
 
         // The JWT now lives in an HttpOnly cookie rather than being readable by client JS,
@@ -149,6 +155,33 @@ builder.Services
                 {
                     context.Token = cookieToken;
                 }
+                return Task.CompletedTask;
+            },
+
+            // A JWT is self-contained, so deleting an account or resetting a compromised
+            // password would otherwise leave every already-issued token working until it
+            // expired. This is the one check that makes "sign out everywhere" immediate.
+            OnTokenValidated = context =>
+            {
+                var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var issuedAtClaim = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Iat);
+
+                if (string.IsNullOrEmpty(userId) || !long.TryParse(issuedAtClaim, out var issuedAtUnix))
+                {
+                    // A token without the claims this depends on can't be checked, so it
+                    // isn't trusted.
+                    context.Fail("Token is missing the claims required for revocation checks.");
+                    return Task.CompletedTask;
+                }
+
+                var revocations = context.HttpContext.RequestServices
+                    .GetRequiredService<ITokenRevocationService>();
+
+                if (revocations.IsRevoked(userId, DateTimeOffset.FromUnixTimeSeconds(issuedAtUnix).UtcDateTime))
+                {
+                    context.Fail("This session has been revoked.");
+                }
+
                 return Task.CompletedTask;
             }
         };
@@ -184,6 +217,8 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ITokenRevocationService, TokenRevocationService>();
 builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
 builder.Services.AddScoped<IContentModerationService, ContentModerationService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();

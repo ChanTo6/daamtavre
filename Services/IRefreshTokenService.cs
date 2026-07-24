@@ -15,4 +15,8 @@ public interface IRefreshTokenService
 
     /// <summary>Revokes a single token (sign-out).</summary>
     Task RevokeAsync(string refreshToken);
+
+    /// <summary>Revokes every active token for a user - used when a password reset or
+    /// account deletion has to end all their sessions at once, on every device.</summary>
+    Task RevokeAllForUserAsync(string userId);
 }

@@ -25,7 +25,18 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Name, user.UserName ?? string.Empty),
-            new("displayName", user.DisplayName)
+            new("displayName", user.DisplayName),
+
+            // Set explicitly rather than relying on the handler: ITokenRevocationService
+            // compares this against the moment a user's sessions were killed, so a missing
+            // or differently-formatted `iat` would silently disable revocation.
+            new(JwtRegisteredClaimNames.Iat,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+                ClaimValueTypes.Integer64),
+
+            // Distinct per token, so two tokens issued in the same second are still
+            // distinguishable in logs.
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
         // Without these, [Authorize(Roles = ...)] can never match: JwtBearer builds the
