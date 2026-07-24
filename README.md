@@ -104,8 +104,21 @@ and paperwork:
    reports to be acted on, not just collected.
 3. **Configure SMTP** on the API (`Smtp__Host` and friends). Production refuses to start
    without it, since password reset would otherwise promise an email it never sends.
-4. **`eas init`** to attach a project id, then `eas build --profile production --platform android`.
-5. **Fill in the Data safety form**: email address, display name, and user-uploaded audio
+4. **Set `PasswordReset__UrlTemplate`** on the API to an **https** URL on your domain, e.g.
+   `https://daamtavre.ge/auth/reset-password?token={token}&email={email}`. The API rejects
+   anything that isn't https — a custom scheme could be claimed by a malicious app and used
+   to harvest reset tokens.
+5. **Set up App Links / Universal Links** so that reset URL opens in the app rather than the
+   browser. Replace `REPLACE_WITH_YOUR_DOMAIN` in `app.json` (two places), then host the
+   verification files on that domain:
+   - Android: `https://<domain>/.well-known/assetlinks.json` with the app's SHA-256 signing
+     cert fingerprint (get it from `eas credentials`).
+   - iOS: `https://<domain>/.well-known/apple-app-site-association` with the app's Team ID
+     and bundle id.
+   Until these are in place the link still works — it just opens the web app's reset page
+   instead of the mobile screen, which is a safe fallback.
+6. **`eas init`** to attach a project id, then `eas build --profile production --platform android`.
+7. **Fill in the Data safety form**: email address, display name, and user-uploaded audio
    and documents.
 
 ## Still missing
