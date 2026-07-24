@@ -130,4 +130,7 @@ and paperwork:
 - **Creating project versions** is web-only; the app lists them read-only.
 - **Uploads live on the API's local disk**, which keeps the API single-instance. Moving to
   S3/Blob storage is the prerequisite for scaling out.
-- **Real icons** — the tab bar uses emoji, which works but isn't brand-quality.
+
+The launcher icon, adaptive icon, splash and in-app nav icons are all branded (see
+`assets/images/` and the `Brand` component) — the placeholder art the template shipped with
+has been replaced.
