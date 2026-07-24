@@ -551,6 +551,46 @@ else if (app.Environment.IsProduction())
         "requires reports to be acted on - set Admin__Emails__0 to a moderator's address.");
 }
 
+// Development convenience: a ready-made account so you don't have to register every time the
+// database is reset. Guarded to Development, and the guard is the whole point - the password
+// is deliberately below the 8-character minimum the app enforces everywhere else, so this
+// must never run against a real database. Log in with test@test.com / test (the login form
+// requires an email-shaped address, so it's test@test.com, not bare "test").
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var seedLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    const string testEmail = "test@test.com";
+    if (await userManager.FindByEmailAsync(testEmail) is null)
+    {
+        var testUser = new ApplicationUser
+        {
+            UserName = testEmail,
+            Email = testEmail,
+            EmailConfirmed = true,
+            DisplayName = "test",
+        };
+
+        // PasswordHasher runs no length/complexity validation, unlike CreateAsync(user,
+        // password) - which is exactly why this can set a 4-character password that the
+        // normal registration path would reject.
+        testUser.PasswordHash = userManager.PasswordHasher.HashPassword(testUser, "test");
+
+        var created = await userManager.CreateAsync(testUser);
+        if (created.Succeeded)
+        {
+            seedLogger.LogInformation("Seeded development account {Email} (password: test).", testEmail);
+        }
+        else
+        {
+            seedLogger.LogWarning("Could not seed the development account: {Errors}",
+                string.Join("; ", created.Errors.Select(e => e.Description)));
+        }
+    }
+}
+
 // Configure the HTTP request pipeline.
 
 // Must run before UseHsts/UseHttpsRedirection (and before rate limiting, which partitions by
