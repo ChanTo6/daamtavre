@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 import { useNotifications } from '../../notifications/notifications-context';
@@ -5,12 +6,20 @@ import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
 /**
- * Emoji glyphs stand in for an icon set: they render identically on iOS, Android and web
- * with no font loading, no asset pipeline and no extra dependency. Swap in @expo/vector-icons
- * here if the brand ever needs custom iconography.
+ * Monochrome vector icons rather than emoji: emoji are drawn differently by every OS and
+ * version, so they read as inconsistent and off-brand in a tab bar, and can't be tinted to
+ * match the active/inactive colours. Ionicons ships with Expo and does both.
  */
-function TabIcon({ glyph, color }: { glyph: string; color: ColorValue }) {
-  return <Text style={{ fontSize: fontSize.md, color }}>{glyph}</Text>;
+function TabIcon({
+  name,
+  color,
+  size,
+}: {
+  name: keyof typeof Ionicons.glyphMap;
+  color: ColorValue;
+  size: number;
+}) {
+  return <Ionicons name={name} size={size} color={color as string} />;
 }
 
 /** The web app's nav has a persistent search box; a phone header gets a button instead. */
@@ -27,7 +36,7 @@ function HeaderActions() {
         onPress={() => router.push('/search')}
         hitSlop={8}
       >
-        <Text style={[styles.headerGlyph, { color: colors.text }]}>🔍</Text>
+        <Ionicons name="search" size={fontSize.lg} color={colors.text} />
       </Pressable>
 
       <Pressable
@@ -38,7 +47,7 @@ function HeaderActions() {
         onPress={() => router.push('/collaboration')}
         hitSlop={8}
       >
-        <Text style={[styles.headerGlyph, { color: colors.text }]}>🔔</Text>
+        <Ionicons name="notifications-outline" size={fontSize.lg} color={colors.text} />
         {unread > 0 ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text>
@@ -69,35 +78,35 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Discover',
-          tabBarIcon: ({ color }) => <TabIcon glyph="🎧" color={color} />,
+          tabBarIcon: (props) => <TabIcon name="compass-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="community"
         options={{
           title: 'Community',
-          tabBarIcon: ({ color }) => <TabIcon glyph="🔥" color={color} />,
+          tabBarIcon: (props) => <TabIcon name="flame-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="projects"
         options={{
           title: 'Projects',
-          tabBarIcon: ({ color }) => <TabIcon glyph="🎵" color={color} />,
+          tabBarIcon: (props) => <TabIcon name="musical-notes-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="uploads"
         options={{
           title: 'Uploads',
-          tabBarIcon: ({ color }) => <TabIcon glyph="📁" color={color} />,
+          tabBarIcon: (props) => <TabIcon name="cloud-upload-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color }) => <TabIcon glyph="👤" color={color} />,
+          tabBarIcon: (props) => <TabIcon name="person-outline" {...props} />,
         }}
       />
     </Tabs>
@@ -111,9 +120,6 @@ const createStyles = (colors: Palette) =>
       alignItems: 'center',
       gap: spacing.lg,
       paddingRight: spacing.lg,
-    },
-    headerGlyph: {
-      fontSize: fontSize.md,
     },
     badge: {
       position: 'absolute',

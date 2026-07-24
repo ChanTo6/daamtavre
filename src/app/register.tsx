@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text } from 'react-native';
 import { useAuth } from '../auth/auth-context';
 import { messageOf } from '../hooks/use-async';
+import { Brand } from '../components/brand';
 import { Button, Card, Field, Heading, Screen } from '../components/ui';
 import { fontSize, spacing, type Palette } from '../theme/theme';
 import { useThemedStyles } from '../theme/theme-context';
@@ -51,6 +52,7 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen scroll>
+        <Brand />
         <Card>
           <Heading>Create your account</Heading>
           <Field
