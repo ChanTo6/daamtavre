@@ -17,8 +17,18 @@ commit real values into `appsettings*.json`.
 | `AllowedHosts` | Production | Real API hostname (replaces `REPLACE_WITH_PRODUCTION_HOSTNAME`). |
 | `Cookies__Domain` | Production, only if API and frontend are on different subdomains of a shared parent domain | Otherwise remove the key entirely (same-origin cookies). |
 | `ClamAv__Host` | Production | Address of a running `clamd` instance. Without this the app refuses to start in Production — uploads must never be silently approved without a virus scan. `ClamAv__Port` defaults to 3310. |
-| `TrustedProxies__Addresses__0` and/or `TrustedProxies__Networks__0` | Production, whenever the app sits behind a reverse proxy/load balancer (it always should — see Deployment below) | IP(s) or CIDR network(s) of the trusted proxy. Without this, forwarded `X-Forwarded-For`/`X-Forwarded-Proto` headers are ignored, which breaks per-IP rate limiting and can break HTTPS redirects. |
+| `TrustedProxies__Addresses__0` and/or `TrustedProxies__Networks__0` | Production, whenever the app sits behind a reverse proxy/load balancer (it always should — see Deployment below) | IP(s) or CIDR network(s) of the trusted proxy. Without this the app refuses to start in Production — forwarded headers would be ignored, keying rate limiting off the proxy and making the antiforgery system throw on every request (the container serves plain HTTP). |
+| `Smtp__Host` | Production | SMTP server for password-reset emails. Without it the app refuses to start in Production, since reset would otherwise silently send nothing. `Smtp__Port` (default 587), `Smtp__From`, `Smtp__UserName`, `Smtp__Password` as your provider needs. |
+| `PasswordReset__UrlTemplate` | Production | The **https** URL the reset email links to, e.g. `https://daamtavre.ge/auth/reset-password?token={token}&email={email}`. The API refuses to send a non-https link — a custom scheme could be claimed by a malicious mobile app and used to steal reset tokens. |
+| `Admin__Emails__0` | Production | Email of at least one moderator. The address must belong to a registered account and the role is applied at startup, so register first then (re)start. Without it, content reports are collected but nobody can act on them — which app-store UGC policy requires. |
 | `Sentry__Dsn` | Recommended in Production | Without it, exceptions are still logged to console/stdout but not sent to Sentry. |
+
+> **Single-instance only, for now.** Two things keep the API to one instance: uploaded files
+> live on local disk (`FileStorage:RootPath`), and the token-revocation list used for
+> "sign out everywhere" / immediate account-deletion is in-process memory. Running a second
+> replica would let it serve files the other instance stored and honour tokens the other
+> instance revoked. Before scaling out, move uploads to object storage and the revocation
+> list to a shared cache (e.g. Redis). Rolling single-instance deploys are fine.
 
 ## Database migrations
 
