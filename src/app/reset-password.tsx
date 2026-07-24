@@ -8,9 +8,11 @@ import { messageOf } from '../hooks/use-async';
 import { spacing } from '../theme/theme';
 
 /**
- * Opened from the emailed link. The app registers the `daamtavre` scheme, so
- * `daamtavre://reset-password?email=…&token=…` lands here directly; the same route also
- * works as a plain URL on the web build.
+ * Opened from the emailed link. The link is an https:// URL (never a custom scheme, which
+ * any Android app can hijack to steal reset tokens): `https://<domain>/reset-password?
+ * email=…&token=…`. On a device that has proved it owns the domain via App Links, the OS
+ * hands that URL to this route; otherwise it opens the same page in the web app. Either way
+ * the token and email arrive as query params.
  */
 export default function ResetPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string; token?: string }>();
