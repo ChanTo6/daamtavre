@@ -32,6 +32,28 @@ The API must be running alongside it. `http://localhost:8081` is already in the 
 development CORS allow-list (`appsettings.Development.json`); add the real origin to
 `Cors:AllowedOrigins` before deploying the web build anywhere else.
 
+### Expo Go: QR scan fails but typing `exp://<ip>:8081` works
+
+That means Metro put the wrong IP in the QR code. It happens when the dev machine has more
+than one network interface — a VirtualBox/Hyper-V/VPN adapter (e.g. `192.168.56.1`) often
+gets picked ahead of the real Wi-Fi address the phone can actually reach. Force the Wi-Fi IP:
+
+```bash
+# PowerShell — replace with your Wi-Fi IPv4 from `ipconfig`
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="10.56.62.192"; npx expo start
+```
+
+Now the QR encodes that address and scanning works. Alternatives: disable the unused virtual
+network adapter, or run `npx expo start --tunnel` (routes through ngrok, slower, but works
+across networks and needs no IP).
+
+### A ready-made dev login
+
+When the API runs in Development it seeds an account so you don't have to register after every
+database reset: **`test@test.com` / `test`**. (The login form needs an email-shaped address,
+so it's `test@test.com`, not bare `test`.) This only exists in Development — the password is
+below the minimum the app enforces for real accounts.
+
 ```bash
 npm run typecheck    # tsc --noEmit
 npm run build:web    # static web export into dist/
