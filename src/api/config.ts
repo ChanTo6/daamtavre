@@ -1,31 +1,60 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+/** API port from the .NET `lan`/`http` launch profiles. */
+const API_PORT = 5031;
+
 /**
- * Where the API lives. Set EXPO_PUBLIC_API_BASE in `.env` (see .env.example) - it's baked
- * into the bundle at build time, so it must be a value the *device* can reach, not just
- * the dev machine: `localhost` on a physical phone means the phone itself.
+ * Where the API lives.
  *
- * The fallbacks only cover local development against the API's `http` launch profile
- * (port 5031). The Android emulator reaches the host loopback through 10.0.2.2; iOS
- * simulator and web share the host's own localhost.
+ * Release builds take EXPO_PUBLIC_API_BASE (set per profile in eas.json) - it's baked into
+ * the bundle and points at the deployed API.
+ *
+ * Development is the tricky case: a phone can't reach `localhost` (that's the phone itself),
+ * and a laptop's Wi-Fi IP changes between networks, so hard-coding it in `.env` goes stale -
+ * which is exactly what kept breaking here. Instead we reuse whatever host Expo is already
+ * serving Metro from: the API runs on the same machine, so we take Metro's host and swap in
+ * the API port. Change networks, get a new IP, and this follows automatically.
  */
-const DEV_FALLBACK = Platform.select({
-  android: 'http://10.0.2.2:5031',
-  default: 'http://localhost:5031',
-});
+function resolveApiOrigin(): string {
+  const explicit = process.env.EXPO_PUBLIC_API_BASE?.trim();
+  if (explicit) {
+    return explicit.replace(/\/+$/, '');
+  }
 
-const configured = process.env.EXPO_PUBLIC_API_BASE?.trim();
+  if (!__DEV__) {
+    // A release build with no API configured would fail every request with an opaque
+    // network error. Fail loudly at startup instead, the way the web app does.
+    throw new Error(
+      'EXPO_PUBLIC_API_BASE is not set. Point it at the deployed API origin before building for release.',
+    );
+  }
 
-if (!configured && !__DEV__) {
-  // A release build pointing at a dev loopback address would fail on every request with a
-  // confusing network error. Fail at startup instead, the same way the web app does.
-  throw new Error(
-    'EXPO_PUBLIC_API_BASE is not set. Point it at the deployed API origin before building for release.',
-  );
+  // "192.168.0.102:8081", "10.0.2.2:8081", or a tunnel host like "abc.exp.direct".
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    Constants.expoGoConfig?.debuggerHost ??
+    Constants.expoGoConfig?.hostUri ??
+    undefined;
+
+  const host = hostUri?.split(':')[0]?.trim();
+
+  // A tunnel host serves only Metro, not the API, so falling back to it would point the app
+  // at a machine that isn't running the API. Only reuse a plain LAN/loopback host.
+  if (host && host !== 'localhost' && !host.endsWith('.exp.direct') && !host.endsWith('.ngrok.io')) {
+    return `http://${host}:${API_PORT}`;
+  }
+
+  // Last resort: emulator loopbacks. The Android emulator reaches the host through 10.0.2.2;
+  // iOS simulator and web share the host's own localhost.
+  return Platform.select({
+    android: `http://10.0.2.2:${API_PORT}`,
+    default: `http://localhost:${API_PORT}`,
+  })!;
 }
 
 /** Origin only, no trailing slash - e.g. "https://api.daamtavre.ge". */
-export const API_ORIGIN = (configured || DEV_FALLBACK).replace(/\/+$/, '');
+export const API_ORIGIN = resolveApiOrigin();
 
 export const API_BASE = `${API_ORIGIN}/api`;
 export const HUB_URL = `${API_ORIGIN}/hubs/upload-status`;
