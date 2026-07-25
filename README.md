@@ -1,7 +1,9 @@
 # daamtavre-mobile
 
 Expo (React Native) client for daamtavre — one codebase running on **Android, iOS and web**,
-talking to the same `daamtavre-api` as the Angular app.
+talking to `daamtavre-api`. This is the primary client for all three platforms; the older
+`daamtavre-front` (Angular) is kept only as an archived reference for the browser
+HttpOnly-cookie auth flow and is no longer maintained.
 
 ## Configuration
 
@@ -9,15 +11,15 @@ talking to the same `daamtavre-api` as the Angular app.
 |---|---|---|
 | `EXPO_PUBLIC_API_BASE` | Release builds | Origin of the API, no trailing slash and no `/api` suffix (e.g. `https://api.daamtavre.ge`). Inlined into the bundle at build time, so it must be reachable **from the device**. |
 
-Copy `.env.example` to `.env` and fill it in. Left unset during development, the app falls
-back to the API's `http` launch profile (`http://localhost:5031`, or `http://10.0.2.2:5031`
-on the Android emulator). A release build with no value set throws at startup rather than
-failing later with an opaque network error — same fail-fast approach as the API and the
-Angular app.
+In **development you don't set this at all**: the app derives the API host from Expo's own
+Metro host (`src/api/config.ts`) and swaps in the API port, so it follows your Wi-Fi IP
+automatically instead of going stale when the network changes. A release build with no
+value set throws at startup rather than failing later with an opaque network error.
 
-**Testing on a physical phone:** `localhost` means the phone itself. Set
-`EXPO_PUBLIC_API_BASE` to your machine's LAN IP (`http://192.168.x.x:5031`) and start the
-API with `ASPNETCORE_URLS=http://0.0.0.0:5031` so it listens beyond loopback.
+**Testing on a physical phone:** run `./start-phone.ps1` — it detects the active Wi-Fi IP,
+forces Metro's QR host to it, and (through the above) the app's API base follows. Start the
+API with `dotnet run --launch-profile lan` so it listens beyond loopback, and make sure
+port 5031 is allowed through the firewall.
 
 ## Running
 
@@ -68,11 +70,13 @@ on web) and sent as `Authorization: Bearer …`.
 
 Because a bearer token can't be attached to a cross-site request automatically, CSRF does
 not apply, and the API skips its antiforgery check for bearer-authenticated requests. The
-Angular app's HttpOnly-cookie flow is untouched — it still requires `X-XSRF-TOKEN`.
+API's HttpOnly-cookie + `X-XSRF-TOKEN` flow still exists for a browser client that wants it
+(the archived Angular app used it), but this app — including its web build — uses bearer
+tokens on every platform.
 
-There is no refresh token, so **sessions end after 60 minutes** (`Jwt:ExpiryMinutes`) and
-the user is asked to sign in again. Adding refresh tokens to the API is the single biggest
-mobile-UX improvement available.
+Sessions use a short-lived access token refreshed by a rotating refresh token, so the user
+stays signed in across the 60-minute (`Jwt:ExpiryMinutes`) access-token lifetime without
+re-entering a password; see `src/api/client.ts` and the API's `RefreshTokenService`.
 
 ## Realtime
 
@@ -92,7 +96,7 @@ src/
   realtime/     SignalR hub connection and event subscription
   hooks/        useAsync, usePagedList, useDebounced
   components/   UI kit, project card/list, comment thread, asset uploader, toasts
-  theme/        design tokens mirroring the web app's CSS custom properties
+  theme/        design tokens (the same palette the archived Angular app used)
   app/          expo-router routes
     (tabs)/     discover · community · projects · uploads · profile
     search      global search (all projects + open projects)
@@ -127,9 +131,9 @@ and paperwork:
 3. **Configure SMTP** on the API (`Smtp__Host` and friends). Production refuses to start
    without it, since password reset would otherwise promise an email it never sends.
 4. **Set `PasswordReset__UrlTemplate`** on the API to an **https** URL on your domain, e.g.
-   `https://daamtavre.ge/auth/reset-password?token={token}&email={email}`. The API rejects
-   anything that isn't https — a custom scheme could be claimed by a malicious app and used
-   to harvest reset tokens.
+   `https://daamtavre.ge/reset-password?token={token}&email={email}` — that's the route the
+   web build serves. The API rejects anything that isn't https — a custom scheme could be
+   claimed by a malicious app and used to harvest reset tokens.
 5. **Set up App Links / Universal Links** so that reset URL opens in the app rather than the
    browser. Replace `REPLACE_WITH_YOUR_DOMAIN` in `app.json` (two places), then host the
    verification files on that domain:

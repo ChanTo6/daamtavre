@@ -6,9 +6,11 @@ const REFRESH_KEY = 'daamtavre.refresh_token';
 
 /**
  * expo-secure-store has no web implementation (it wraps Keychain/Keystore), so the web
- * build falls back to localStorage. That is genuinely weaker - a successful XSS can read
- * it - but the web build is a convenience target; the hardened path for browsers remains
- * the Angular app, which keeps its JWT in an HttpOnly cookie the page can't read.
+ * build falls back to localStorage. That is genuinely weaker than the native Keychain/
+ * Keystore path - a successful XSS can read it. It's an accepted trade-off for serving web
+ * from the same codebase; the API still supports an HttpOnly-cookie flow (see
+ * AuthController) for a browser client that wants to avoid exposing the token to page
+ * scripts, which is the stronger option if the web target ever needs hardening.
  */
 const webStorage = {
   getItem: (key: string) =>
