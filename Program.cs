@@ -290,9 +290,10 @@ builder.Services.AddHangfire(config =>
 });
 builder.Services.AddHangfireServer();
 
-// The Angular app is typically deployed on a different origin than the API, so CORS must
-// be explicitly opened for it. Origins come from config (Cors:AllowedOrigins) rather than
-// being hardcoded, since the production frontend domain isn't known at this layer.
+// The web build (Expo's web export) is typically served from a different origin than the
+// API, so CORS must be explicitly opened for it. Origins come from config
+// (Cors:AllowedOrigins) rather than being hardcoded, since the production frontend domain
+// isn't known at this layer.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
 // An unreplaced "REPLACE_..." placeholder here would otherwise pass the `Length > 0` check
@@ -639,11 +640,11 @@ app.Use(async (context, next) =>
 });
 
 // Skipped in Development because the `https` launch profile listens on both 7116 and 5031,
-// which makes this 307-redirect every plain-HTTP request to the HTTPS port. The Angular app
-// never noticed - its dev proxy targets HTTPS directly with `"secure": false` - but a native
-// client has no proxy: the redirect kills CORS preflights (browsers don't follow redirects on
-// those) and points phones at a self-signed certificate they won't trust. Production is
-// unaffected: it terminates TLS at the reverse proxy and relies on UseForwardedHeaders above.
+// which makes this 307-redirect every plain-HTTP request to the HTTPS port. A native client
+// has no dev proxy to hide that: the redirect kills CORS preflights (browsers don't follow
+// redirects on those) and points phones at a self-signed certificate they won't trust.
+// Production is unaffected: it terminates TLS at the reverse proxy and relies on
+// UseForwardedHeaders above.
 if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
@@ -702,8 +703,11 @@ app.Use(async (context, next) =>
         }
     }
 
-    // Issue (or refresh) the readable XSRF-TOKEN cookie the Angular client attaches
-    // to mutating requests via the X-XSRF-TOKEN header.
+    // Issue (or refresh) the readable XSRF-TOKEN cookie that a cookie-authenticated browser
+    // client attaches to mutating requests via the X-XSRF-TOKEN header. The current clients
+    // (the Expo app and its web build) authenticate with a bearer token instead, so they
+    // bypass this; it stays wired up as the stronger option if a browser client ever needs
+    // the HttpOnly-cookie flow again.
     var tokens = antiforgery.GetAndStoreTokens(context);
     context.Response.Cookies.Append(CookieNames.XsrfToken, tokens.RequestToken!, new CookieOptions
     {
