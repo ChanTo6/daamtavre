@@ -3,9 +3,13 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../auth/auth-context';
 import { ToastProvider } from '../components/toast';
+import { initMonitoring, wrapRoot } from '../monitoring/sentry';
 import { NotificationsProvider } from '../notifications/notifications-context';
 import { RealtimeProvider } from '../realtime/realtime-context';
 import { ThemeProvider, useTheme } from '../theme/theme-context';
+
+// Runs once as the entry module loads, before anything renders. No-op without a DSN.
+initMonitoring();
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -18,7 +22,7 @@ export const unstable_settings = {
  */
 export { AppErrorBoundary as ErrorBoundary } from '../components/error-boundary';
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -35,6 +39,10 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+// Wrapped so Sentry captures render crashes in the tree below. Without a DSN this is an
+// identity wrapper, so it changes nothing in development.
+export default wrapRoot(RootLayout);
 
 /** Split out so it sits inside ThemeProvider and can read the active palette. */
 function ThemedStack() {

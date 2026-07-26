@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@microsoft/signalr": "^10.0.0",
+    "@sentry/react-native": "~7.11.0",
     "expo": "~57.0.8",
     "expo-constants": "~57.0.7",
     "expo-document-picker": "~57.0.1",
