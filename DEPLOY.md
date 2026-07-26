@@ -72,9 +72,37 @@ single instance there's no migration race to worry about.
 
 ## Backups (👤 important — do this)
 
-The database is the irreplaceable part. Schedule a regular dump of the `mssql-data` volume,
-e.g. a nightly `sqlcmd`/`BACKUP DATABASE` to off-server storage, and test a restore at least
-once. Uploaded files live in the `uploads` volume — back that up too if user files matter.
+The database is the irreplaceable part. `backup.sh` dumps it from the running stack to
+`./backups/` on the host:
+
+```bash
+./backup.sh
+```
+
+Schedule it with cron (there's an example at the bottom of the script) **and copy the
+results off the server** — a backup that only lives on the same machine as the database
+doesn't survive losing that machine. Uploaded files live in the `uploads` volume; back that
+up too if user files matter.
+
+### Restoring (rare — do it carefully)
+
+```bash
+# 1. Stop the API so nothing writes while you restore.
+docker compose stop api
+
+# 2. Copy the .bak into the db container and restore it (moves the data/log files into place).
+docker compose cp ./backups/daamtavre-YYYYMMDD-HHMMSS.bak db:/var/opt/mssql/backup/restore.bak
+docker compose exec -T db bash -c '
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "
+    ALTER DATABASE [daamtavre] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    RESTORE DATABASE [daamtavre] FROM DISK = N'\''/var/opt/mssql/backup/restore.bak'\'' WITH REPLACE;
+    ALTER DATABASE [daamtavre] SET MULTI_USER;"'
+
+# 3. Bring the API back.
+docker compose start api
+```
+
+Test this at least once against a throwaway restore before you need it for real.
 
 ## Notes
 
