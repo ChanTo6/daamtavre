@@ -1,0 +1,21 @@
+# Caddy terminates TLS and reverse-proxies to the API. It requests and renews a Let's
+# Encrypt certificate for $DOMAIN automatically - the only requirements are that $DOMAIN's
+# DNS points at this server and ports 80 and 443 are open to the internet.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	# Caddy sets X-Forwarded-For and X-Forwarded-Proto, which the API honours because the
+	# compose subnet is in TrustedProxies__Networks.
+	reverse_proxy api:8080
+
+	encode gzip
+
+	# Don't advertise the upstream server software.
+	header -Server
+
+	# SignalR (the upload-status hub) uses WebSockets; Caddy's reverse_proxy upgrades them
+	# transparently, so no extra config is needed here.
+}

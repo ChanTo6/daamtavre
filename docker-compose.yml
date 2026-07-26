@@ -1,0 +1,136 @@
+# Production stack for daamtavre. Turns the "provision infrastructure" step into
+# `docker compose up -d` on a single VPS.
+#
+#   caddy    - public entrypoint, terminates TLS (auto Let's Encrypt), reverse-proxies to the API
+#   api      - the .NET API (this repo's Dockerfile), reachable only through caddy
+#   db       - SQL Server, data on a named volume, not exposed to the host
+#   clamav   - virus scanner the API streams uploads to
+#
+# Secrets and the domain come from a .env file next to this one (see .env.example). Only
+# caddy publishes ports; everything else is reachable only on the internal network.
+#
+# This is a deliberately single-instance deployment: uploads live on a local volume and the
+# token-revocation/rate-limit state is in-process. Running >1 api replica needs object
+# storage and a shared cache first (see README). Rolling restarts on one host are fine.
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
+      MSSQL_PID: Express # free edition; enough for a single-instance app. Switch if you outgrow its limits.
+    volumes:
+      - mssql-data:/var/opt/mssql
+    networks:
+      - daamtavre
+    healthcheck:
+      # $$ escapes compose substitution so the shell inside the container expands the env var.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  clamav:
+    image: clamav/clamav:latest
+    restart: unless-stopped
+    volumes:
+      # Persist the downloaded signature database so a restart doesn't re-download ~200MB.
+      - clamav-data:/var/lib/clamav
+    networks:
+      - daamtavre
+    # First boot downloads signatures (a few minutes) before clamd accepts connections. The
+    # API doesn't need it at startup - scans run later via Hangfire and retry - so nothing
+    # blocks on this becoming healthy.
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+
+      # --- Database ---
+      ConnectionStrings__DefaultConnection: "Server=db;Database=daamtavre;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=True"
+
+      # Single-instance, so applying migrations on startup is safe (no other replica races
+      # it). Revisit if you ever run more than one api container.
+      RunMigrationsOnStartup: "true"
+
+      # --- Auth ---
+      Jwt__Key: ${JWT_KEY}
+
+      # --- Public host / CORS ---
+      # `localhost` is kept so the in-container health probe (curl localhost/health) isn't
+      # rejected by host filtering.
+      AllowedHosts: "${DOMAIN};localhost"
+      Cors__AllowedOrigins__0: ${WEB_ORIGIN}
+
+      # --- Reverse proxy ---
+      # caddy is the only thing that reaches the api, and it lives on this internal network,
+      # so trust forwarded headers from the whole compose subnet (defined below).
+      TrustedProxies__Networks__0: "172.28.0.0/16"
+
+      # --- Virus scanning ---
+      ClamAv__Host: clamav
+      ClamAv__Port: "3310"
+
+      # --- Email (password reset) ---
+      Smtp__Host: ${SMTP_HOST}
+      Smtp__Port: ${SMTP_PORT}
+      Smtp__From: ${SMTP_FROM}
+      Smtp__UserName: ${SMTP_USERNAME}
+      Smtp__Password: ${SMTP_PASSWORD}
+      PasswordReset__UrlTemplate: ${PASSWORD_RESET_URL}
+
+      # --- Moderation ---
+      Admin__Emails__0: ${ADMIN_EMAIL}
+
+      # --- Error reporting (optional but recommended) ---
+      Sentry__Dsn: ${SENTRY_DSN}
+    volumes:
+      - uploads:/app/Uploads
+    networks:
+      - daamtavre
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # provisioned TLS certificates - keep this so restarts don't re-request them
+      - caddy-config:/config
+    networks:
+      - daamtavre
+
+networks:
+  daamtavre:
+    driver: bridge
+    ipam:
+      config:
+        # Fixed subnet so TrustedProxies__Networks above can name it deterministically.
+        - subnet: 172.28.0.0/16
+
+volumes:
+  mssql-data:
+  clamav-data:
+  uploads:
+  caddy-data:
+  caddy-config:

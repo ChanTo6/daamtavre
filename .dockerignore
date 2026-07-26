@@ -8,3 +8,11 @@ Uploads/
 daamtavre.api.Tests/
 *.user
 appsettings.Development.json
+
+# Deployment files must never end up inside the image — especially .env, which holds
+# production secrets.
+.env
+.env.example
+docker-compose.yml
+Caddyfile
+DEPLOY.md
