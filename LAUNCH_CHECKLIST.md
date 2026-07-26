@@ -46,7 +46,7 @@ paid accounts, and Play paperwork.
 
 ## 🟡 Medium — soon after launch
 
-- [ ] 🤖🟡 **Email confirmation on registration** — cuts fake/spam accounts. Not a Play blocker; changes the signup flow, so worth a quick decision on how strict (block login vs. allow-and-nag).
+- [ ] 🤖🟡 **Email confirmation on registration** — *recommended to defer until after launch.* Not a Play blocker. Moderation + rate limiting already cover the main abuse vectors, and it only adds real value once enforced — which adds signup friction and another deep-link flow. Better decided once SMTP is proven live and you can see real signup patterns. Say the word and it's a small change to add then.
 - [x] ✅🟡 **Dependency audit** — done. API: no vulnerable NuGet packages. Mobile: `npm audit` findings are all Expo build tooling (not shipped in the app, not exploitable by users); `expo install --check` reports deps up to date. Re-check after each Expo SDK bump.
 - [ ] 👤🟡 **Scaling prep** — only when you outgrow one server: move uploads to object storage (S3/Blob) and token-revocation/rate-limit state to Redis. Single instance is fine for launch.
 - [ ] 🟡 web build token is in `localStorage` (XSS-readable). Accepted trade-off for the shared-codebase web target; the API's HttpOnly-cookie flow is still there if the browser build ever needs hardening.
