@@ -1,0 +1,12 @@
+node_modules
+.env
+.env*.local
+.expo
+dist
+android
+ios
+.git
+.github
+.vscode
+.claude
+*.log
