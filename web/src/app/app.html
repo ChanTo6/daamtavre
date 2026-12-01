@@ -1,0 +1,81 @@
+<nav class="app-nav">
+  <a class="brand" routerLink="/open-projects">Daamtavre</a>
+  <button class="hamburger" type="button" aria-label="Toggle navigation menu" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">☰</button>
+
+  <div class="nav-links" [class.open]="menuOpen()">
+    <button class="theme-toggle" type="button" (click)="toggleTheme()"
+      [attr.aria-label]="themeService.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+      [attr.title]="themeService.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
+      {{ themeService.theme() === 'dark' ? '☀️ Light' : '🌙 Dark' }}
+    </button>
+
+    <a routerLink="/open-projects" routerLinkActive="active">Open Projects</a>
+    <a routerLink="/community" routerLinkActive="active">Community</a>
+
+    @if (isAuthenticated()) {
+      <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      <a routerLink="/projects" routerLinkActive="active">Projects</a>
+      <a routerLink="/collaboration" routerLinkActive="active">Collaboration</a>
+      <a routerLink="/uploads" routerLinkActive="active">My Uploads</a>
+    }
+
+    <form class="search-form" (ngSubmit)="onSearch()">
+      <label for="nav-search" class="sr-only">Search projects</label>
+      <input
+        id="nav-search"
+        type="search"
+        [(ngModel)]="searchQuery"
+        name="searchQuery"
+        placeholder="Search…"
+        class="search-input"
+      />
+      <button type="submit" class="search-btn" aria-label="Search">🔍</button>
+    </form>
+
+    @if (isAuthenticated()) {
+      <div class="notif-wrap">
+        <button
+          class="bell-btn"
+          type="button"
+          aria-label="Notifications"
+          [attr.aria-expanded]="notifPanelOpen()"
+          (click)="toggleNotifPanel()"
+        >
+          🔔
+          @if (notifService.unread() > 0) {
+            <span class="bell-badge">{{ notifService.unread() }}</span>
+          }
+        </button>
+        @if (notifPanelOpen()) {
+          <div class="notif-panel">
+            <p class="notif-title">Collaboration Requests</p>
+            @for (item of notifService.pendingItems(); track item.projectId) {
+              <a class="notif-item" routerLink="/collaboration" (click)="closeNotifPanel()">
+                {{ item.count }} pending on "{{ item.projectTitle }}"
+              </a>
+            }
+            @if (notifService.totalPending() === 0) {
+              <p class="notif-empty">No pending requests</p>
+            }
+          </div>
+        }
+      </div>
+
+      <span class="nav-spacer"></span>
+      <span class="nav-user">{{ currentUser()?.displayName }}</span>
+      <a routerLink="/profiles/me" routerLinkActive="active">Profile</a>
+      <button type="button" (click)="logout()">Logout</button>
+    } @else {
+      <span class="nav-spacer"></span>
+      <a routerLink="/auth/login" routerLinkActive="active">Login</a>
+      <a routerLink="/auth/register" routerLinkActive="active">Register</a>
+    }
+  </div>
+</nav>
+
+<main>
+  <router-outlet></router-outlet>
+</main>
+
+<app-toast />
+<app-confirm-dialog />

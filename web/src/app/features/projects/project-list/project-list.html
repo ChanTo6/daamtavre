@@ -1,0 +1,96 @@
+<div class="page">
+  <div class="page-header">
+    <div class="header-row">
+      <h1>Projects</h1>
+      @if (auth.isAuthenticated()) {
+        <a [routerLink]="['/projects', 'create']" class="btn-primary">+ New Project</a>
+      }
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toggle-row">
+      <button (click)="toggleMine()" [class.active]="!mineOnly" class="toggle-btn">All Published</button>
+      @if (auth.isAuthenticated()) {
+        <button (click)="toggleMine()" [class.active]="mineOnly" class="toggle-btn">My Projects</button>
+      }
+    </div>
+    <div class="filters">
+      <input [(ngModel)]="filterSearch" class="filter-input" placeholder="Search..." />
+      <select [(ngModel)]="filterStatus" class="filter-select">
+        @for (opt of statusOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+      <select [(ngModel)]="filterType" class="filter-select">
+        @for (opt of projectTypeOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+      <input [(ngModel)]="filterGenre" class="filter-input" placeholder="Genre..." />
+      <button (click)="load()" class="btn-apply">Apply</button>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton type="card-grid" [count]="6" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (projects().length === 0) {
+    @if (mineOnly) {
+      <app-empty-state icon="🎸" title="You haven't created any projects"
+        subtitle="Start building your music project portfolio"
+        ctaLabel="Create Your First Project" ctaLink="/projects/create" />
+    } @else {
+      <app-empty-state icon="🔍" title="No published projects found"
+        subtitle="Try adjusting your filters" />
+    }
+  } @else {
+    <div class="project-grid">
+      @for (p of paginatedItems; track p.id) {
+        <div class="project-card-wrap">
+          <a [routerLink]="['/projects', p.id]" class="project-card">
+            <div class="card-header">
+              <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+              @if (p.isPublished) {
+                <span class="pub-badge">Published</span>
+              } @else if (isOwner(p)) {
+                <span class="draft-badge">Draft</span>
+              }
+              @if (p.isOpenForRemix) { <span class="remix-badge">Open for Remix</span> }
+            </div>
+            <h3 class="card-title">{{ p.title }}</h3>
+            @if (p.description) { <p class="card-desc">{{ p.description }}</p> }
+            <div class="card-meta">
+              <span class="owner">by {{ p.ownerDisplayName }}</span>
+              @if (p.genre) { <span class="genre">{{ p.genre }}</span> }
+              <span class="status-label">{{ projectStatusLabels[p.status] }}</span>
+            </div>
+            @if (p.ratingsCount > 0) {
+              <div class="card-rating">
+                <span class="stars">
+                  @for (s of stars(p.averageRating); track $index) {
+                    <span [class.filled]="s.filled">★</span>
+                  }
+                </span>
+                <span class="rating-count">({{ p.ratingsCount }})</span>
+              </div>
+            }
+          </a>
+          @if (isOwner(p)) {
+            <div class="owner-actions">
+              @if (!p.isPublished) {
+                <button (click)="publish(p, $event)" class="btn-sm btn-publish">Publish</button>
+              } @else {
+                <button (click)="unpublish(p, $event)" class="btn-sm btn-unpublish">Unpublish</button>
+              }
+              <button (click)="deleteProject(p, $event)" class="btn-sm btn-delete">Delete</button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+    <app-pagination [totalItems]="totalCount" [pageSize]="pageSize"
+      [currentPage]="currentPage" (pageChange)="onPageChange($event)" />
+  }
+</div>

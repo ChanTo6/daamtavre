@@ -1,0 +1,279 @@
+<div class="page">
+  @if (loading()) {
+    <app-skeleton type="detail" [count]="3" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (project(); as p) {
+
+    <!-- Header -->
+    <div class="project-header">
+      <div class="header-badges">
+        <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+        <span class="status-badge">{{ projectStatusLabels[p.status] }}</span>
+        @if (p.isPublished) { <span class="pub-badge">Published</span> }
+        @else { <span class="draft-badge">Draft</span> }
+        @if (p.isOpenForRemix) { <span class="remix-badge">Open for Remix</span> }
+        @if (p.parentProjectId) {
+          <span class="fork-badge">Forked from <a [routerLink]="['/projects', p.parentProjectId]">{{ p.parentProjectTitle }}</a></span>
+        }
+      </div>
+
+      @if (!editing()) {
+        <h1 class="project-title">{{ p.title }}</h1>
+        <div class="project-meta">
+          by <a [routerLink]="['/profiles', p.ownerId]" class="owner-link">{{ p.ownerDisplayName }}</a>
+          @if (p.genre) { <span class="genre">· {{ p.genre }}</span> }
+          @if (p.publishedAt) { <span class="pub-date">· Published {{ p.publishedAt | date:'mediumDate' }}</span> }
+        </div>
+        @if (p.description) { <p class="project-desc">{{ p.description }}</p> }
+      } @else {
+        <form [formGroup]="editForm" (ngSubmit)="submitEdit()" class="edit-form">
+          <div class="form-group">
+            <label for="editTitle">Title *</label>
+            <input id="editTitle" formControlName="title" class="form-control" maxlength="150" />
+          </div>
+          <div class="form-group">
+            <label for="editDescription">Description</label>
+            <textarea id="editDescription" formControlName="description" class="form-control" rows="3"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editGenre">Genre</label>
+              <input id="editGenre" formControlName="genre" class="form-control" maxlength="50" />
+            </div>
+            <div class="form-group">
+              <label for="editProjectType">Type</label>
+              <select id="editProjectType" formControlName="projectType" class="form-control">
+                @for (opt of projectTypeOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editStatus">Status</label>
+              <select id="editStatus" formControlName="status" class="form-control">
+                @for (opt of statusOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="form-check">
+            <input formControlName="isOpenForRemix" type="checkbox" id="editRemix" />
+            <label for="editRemix">Open for Remix</label>
+          </div>
+          @if (editError()) { <p class="error-msg">{{ editError() }}</p> }
+          <div class="form-actions">
+            <button type="submit" [disabled]="editForm.invalid || editSubmitting()" class="btn-sm btn-save">Save</button>
+            <button type="button" (click)="editing.set(false)" class="btn-sm btn-cancel">Cancel</button>
+          </div>
+        </form>
+      }
+
+      <!-- Owner Actions -->
+      @if (isOwner) {
+        <div class="owner-toolbar">
+          @if (!p.isPublished) {
+            <button (click)="publish()" class="btn-sm btn-publish">Publish</button>
+          } @else {
+            <button (click)="unpublish()" class="btn-sm btn-unpublish">Unpublish</button>
+          }
+          <button (click)="editing.set(true)" class="btn-sm btn-edit" aria-label="Edit project">Edit</button>
+          <button (click)="deleteProject()" class="btn-sm btn-delete" aria-label="Delete project">Delete</button>
+        </div>
+      }
+
+      <!-- Non-owner actions -->
+      @if (auth.isAuthenticated() && !isOwner) {
+        <div class="visitor-toolbar">
+          <button (click)="requestCollaboration()" [disabled]="collabSubmitting()" class="btn-sm btn-collab">
+            {{ collabSubmitting() ? 'Sending...' : 'Request to Collaborate' }}
+          </button>
+          <button class="btn-sm btn-fork" disabled aria-label="Fork project, coming soon" title="Forking coming in Phase 3">Fork (coming soon)</button>
+          @if (collab()) { <span class="collab-msg">{{ collab() }}</span> }
+        </div>
+      }
+    </div>
+
+    <!-- Rating -->
+    @if (rating(); as rat) {
+      <section class="section">
+        <h2 class="section-title">Rating</h2>
+        <div class="rating-block">
+          <div class="stars-display">
+            @for (s of stars(rat.averageRating); track $index) {
+              <span [class.filled]="s.filled">★</span>
+            }
+          </div>
+          <span class="avg-label">{{ rat.averageRating.toFixed(1) }} / 5</span>
+          <span class="rating-count">({{ rat.ratingsCount }} ratings)</span>
+        </div>
+        @if (canRate) {
+          <div class="rate-picker">
+            <span class="rate-label">Your rating:</span>
+            @for (s of stars(rat.myScore ?? 0, hoverRating); track $index) {
+              <button type="button" class="star-pick"
+                [class.filled]="s.filled"
+                [class.selected]="s.score === rat.myScore"
+                [attr.aria-label]="'Rate ' + s.score + ' out of 5'"
+                (mouseenter)="hoverRating = s.score"
+                (mouseleave)="hoverRating = 0"
+                (click)="setRating(s.score)">★</button>
+            }
+            @if (rat.myScore) { <span class="your-score">You rated {{ rat.myScore }}/5</span> }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- Assets -->
+    @if (p.assets.length > 0 || canUpload) {
+      <section class="section">
+        <h2 class="section-title">Assets ({{ p.assets.length }})</h2>
+        @if (p.assets.length > 0) {
+          <div class="asset-list">
+            @for (a of p.assets; track a.id) {
+              <div class="asset-row">
+                <div class="asset-info">
+                  <span class="asset-type-badge">{{ assetTypeLabels[a.assetType] }}</span>
+                  <span class="asset-name">{{ a.fileName }}</span>
+                  <span class="asset-size">{{ formatSize(a.fileSizeBytes) }}</span>
+                  <span class="asset-by">by {{ a.uploadedByDisplayName }}</span>
+                  @if (a.uploadStatus !== AssetUploadStatus.Approved) {
+                    <span class="status-badge" [class.scanning]="a.uploadStatus === AssetUploadStatus.Scanning" [class.rejected]="a.uploadStatus === AssetUploadStatus.Rejected">
+                      {{ a.uploadStatus === AssetUploadStatus.Scanning ? 'Scanning…' : ('Rejected: ' + a.rejectionReason) }}
+                    </span>
+                  }
+                </div>
+                @if (a.uploadStatus === AssetUploadStatus.Approved) {
+                  <a [href]="downloadUrl(a.id)" class="btn-sm btn-download" download>Download</a>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (canUpload) {
+          <div class="upload-form">
+            <div class="form-group">
+              <label for="uploadAssetType">File Type</label>
+              <select id="uploadAssetType" class="form-control" [value]="uploadAssetType() === null ? 'none' : uploadAssetType()" (change)="onAssetTypeChange($any($event.target).value)">
+                <option value="none">I don't want to upload anything</option>
+                @for (opt of uploadAssetTypeOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            @if (uploadAssetType() !== null) {
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="uploadFile">File</label>
+                  <input id="uploadFile" type="file" class="form-control" [accept]="uploadAccept" (change)="onFileSelected($event)" [disabled]="uploadPhase() !== 'idle'" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="uploadNotes">Notes</label>
+                <input id="uploadNotes" [(ngModel)]="uploadNotes" class="form-control" maxlength="500" [disabled]="uploadPhase() !== 'idle'" />
+              </div>
+              @if (uploadError()) { <p class="error-msg">{{ uploadError() }}</p> }
+
+              @if (uploadPhase() === 'uploading') {
+                <div class="upload-progress">
+                  <div class="upload-progress-bar" [style.width.%]="uploadProgress()"></div>
+                  <span class="upload-progress-label">Uploading: {{ uploadProgress() }}%</span>
+                </div>
+              } @else if (uploadPhase() === 'scanning') {
+                <p class="upload-status-msg">Upload completed, scanning in progress…</p>
+              } @else {
+                <button (click)="submitUpload()" [disabled]="!selectedFile() || uploadSubmitting()" class="btn-sm btn-save">
+                  Upload
+                </button>
+              }
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- Contributors -->
+    @if (contributors().length > 0) {
+      <section class="section">
+        <h2 class="section-title">Contributors</h2>
+        <div class="contributor-list">
+          @for (c of contributors(); track c.userId) {
+            <div class="contributor-row">
+              <a [routerLink]="['/profiles', c.userId]" class="contributor-name">{{ c.displayName }}</a>
+              <span class="contributor-role">{{ c.role === 0 ? 'Owner' : 'Collaborator' }}</span>
+              <span class="contributor-stat">{{ c.assetsUploaded }} assets</span>
+              <span class="contributor-stat">{{ c.versionsCreated }} versions</span>
+              <span class="contributor-stat">{{ c.commentsCount }} comments</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Comments -->
+    <section class="section">
+      <h2 class="section-title">Comments ({{ comments().length }})</h2>
+
+      @if (auth.isAuthenticated()) {
+        <div class="comment-form">
+          <textarea [(ngModel)]="commentText" class="comment-input" placeholder="Write a comment..." rows="3"></textarea>
+          @if (commentError()) { <p class="error-msg">{{ commentError() }}</p> }
+          <button (click)="submitComment(null)" [disabled]="!commentText.trim() || commentSubmitting()" class="btn-sm btn-comment">
+            {{ commentSubmitting() ? 'Posting...' : 'Post Comment' }}
+          </button>
+        </div>
+      }
+
+      <div class="comment-thread">
+        @for (c of comments(); track c.id) {
+          <div class="comment">
+            <div class="comment-header">
+              <a [routerLink]="['/profiles', c.authorId]" class="comment-author">{{ c.authorDisplayName }}</a>
+              <span class="comment-date">{{ c.createdAt | date:'short' }}</span>
+              @if (c.authorId === auth.currentUser()?.userId) {
+                <button (click)="deleteComment(c.id)" class="btn-tiny btn-del-comment">Delete</button>
+              }
+            </div>
+            <p class="comment-body">{{ c.content }}</p>
+            @if (c.replies.length > 0) {
+              <div class="reply-thread">
+                @for (r of c.replies; track r.id) {
+                  <div class="comment reply">
+                    <div class="comment-header">
+                      <a [routerLink]="['/profiles', r.authorId]" class="comment-author">{{ r.authorDisplayName }}</a>
+                      <span class="comment-date">{{ r.createdAt | date:'short' }}</span>
+                      @if (r.authorId === auth.currentUser()?.userId) {
+                        <button (click)="deleteComment(r.id)" class="btn-tiny btn-del-comment">Delete</button>
+                      }
+                    </div>
+                    <p class="comment-body">{{ r.content }}</p>
+                  </div>
+                }
+              </div>
+            }
+            @if (auth.isAuthenticated()) {
+              @if (replyingToId === c.id) {
+                <div class="reply-form">
+                  <textarea [(ngModel)]="commentText" class="comment-input" placeholder="Write a reply..." rows="2"></textarea>
+                  <div class="reply-actions">
+                    <button (click)="submitComment(c.id)" [disabled]="!commentText.trim() || commentSubmitting()" class="btn-tiny">Reply</button>
+                    <button (click)="replyingToId = null; commentText = ''" class="btn-tiny">Cancel</button>
+                  </div>
+                </div>
+              } @else {
+                <button (click)="replyingToId = c.id; commentText = ''" class="btn-tiny reply-btn">Reply</button>
+              }
+            }
+          </div>
+        }
+        @if (comments().length === 0) {
+          <p class="no-comments">No comments yet. Be the first!</p>
+        }
+      </div>
+    </section>
+  }
+</div>

@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(nohup dotnet run --no-build --launch-profile https)",
+      "Bash(echo \"api pid $!\")",
+      "Bash(npm audit *)",
+      "Bash(xargs -I {} bash -c 'head -50 \"{}\"')",
+      "Bash(npx tsc *)",
+      "Bash(cd /c/Users/TechnoMix/source/repos/daamtavre-api && find . -path ./bin -prune -o -path ./obj -prune -o -path \"*/bin\" -prune -o -path \"*/obj\" -prune -o -name \"*.cs\" -print -o -name \"*.csproj\" -print -o -name \"*.json\" -print | grep -v node_modules | sort)",
+      "Read(//c/c/Users/TechnoMix/source/repos/**)",
+      "Bash(grep -rn \"^\\\\s*//\" --include=*.cs .)",
+      "Bash(grep -rn \"^\\\\s*//.*\\\\\\(TODO\\\\|FIXME\\\\|XXX\\\\\\)\\\\|/\\\\*.*TODO\" src --include=\"*.ts\")",
+      "Bash(dotnet ef *)",
+      "Read(//c/HTechnoMix/source/repos/daamtavre-api/Controllers/**)",
+      "Bash(docker --version)",
+      "Bash(dotnet test *)",
+      "Bash(npx vitest *)",
+      "Bash(cd /c/Users/TechnoMix/source/repos/daamtavre-api && find ~ -iname \"Hangfire.MemoryStorage*\" -path \"*packages*\" 2>/dev/null | head -5 *)",
+      "Read(//c/Users/TechnoMix/**)",
+      "Read(//c//**)",
+      "Bash(cat src/app/core/services/uploads.service.spec.ts)",
+      "Bash(grep -n \"pagination\" src/app/features/open-projects/open-projects.css src/app/features/uploads/my-uploads.css)",
+      "Bash(python3 -c ' *)"
+    ],
+    "additionalDirectories": [
+      "\\tmp"
+    ]
+  }
+}

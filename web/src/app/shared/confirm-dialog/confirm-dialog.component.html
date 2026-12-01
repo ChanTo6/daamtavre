@@ -1,0 +1,23 @@
+@if (dialog.request(); as req) {
+  <!-- Backdrop is a dismiss-on-outside-click region, not a focusable control - Escape
+       (handled document-wide in the component) is the keyboard equivalent. -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+  <div class="confirm-overlay" (click)="respond(false)">
+    <!-- Click-shield: stops the backdrop's dismiss click from firing when the click
+         originated inside the dialog. Not itself a separate interactive control. -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
+    <div
+      class="confirm-box"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-message"
+      (click)="$event.stopPropagation()"
+    >
+      <p id="confirm-message" class="confirm-message">{{ req.message }}</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-secondary" (click)="respond(false)">{{ req.cancelLabel }}</button>
+        <button type="button" class="btn-danger" #confirmButton (click)="respond(true)">{{ req.confirmLabel }}</button>
+      </div>
+    </div>
+  </div>
+}

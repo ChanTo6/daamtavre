@@ -1,0 +1,50 @@
+<div class="page">
+  <div class="page-header">
+    <h1>New Project</h1>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
+    <div class="form-group">
+      <label for="title">Title *</label>
+      <input id="title" formControlName="title" class="form-control" placeholder="Project title" maxlength="150" />
+      @if (form.get('title')?.invalid && form.get('title')?.touched) {
+        <span class="field-error">Title is required (max 150 characters).</span>
+      }
+    </div>
+
+    <div class="form-group">
+      <label for="description">Description</label>
+      <textarea id="description" formControlName="description" class="form-control" rows="4" placeholder="Describe your project..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="genre">Genre</label>
+      <input id="genre" formControlName="genre" class="form-control" placeholder="e.g. Hip Hop, R&amp;B, Jazz" maxlength="50" />
+    </div>
+
+    <div class="form-group">
+      <label for="projectType">Project Type *</label>
+      <select id="projectType" formControlName="projectType" class="form-control">
+        @for (opt of projectTypeOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="form-group form-check">
+      <input id="isOpenForRemix" formControlName="isOpenForRemix" type="checkbox" />
+      <label for="isOpenForRemix">Open for remix / collaboration</label>
+    </div>
+
+    @if (error()) {
+      <p class="error-msg">{{ error() }}</p>
+    }
+
+    <div class="form-actions">
+      <button type="submit" [disabled]="form.invalid || submitting()" class="btn-submit">
+        {{ submitting() ? 'Creating...' : 'Create Project' }}
+      </button>
+      <a [routerLink]="['/projects']" class="btn-cancel">Cancel</a>
+    </div>
+  </form>
+</div>

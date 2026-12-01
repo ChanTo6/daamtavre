@@ -1,0 +1,62 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Collaboration Requests</h1>
+    <p class="subtitle">Manage incoming collaboration requests for your projects</p>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton type="list" [count]="3" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (items().length === 0) {
+    <app-empty-state icon="✉️" title="No collaboration requests"
+      subtitle="When someone requests to collaborate on your project, it will appear here"
+      ctaLabel="Create a Project" ctaLink="/projects/create" />
+  } @else {
+    <div class="project-list">
+      @for (item of items(); track item.project.id) {
+        <div class="project-item" [class.expanded]="item.expanded">
+          <button class="project-toggle" (click)="toggle(item)">
+            <span class="toggle-title">{{ item.project.title }}</span>
+            @if (!item.expanded && item.pendingCount > 0) {
+              <span class="pending-badge">{{ item.pendingCount }} pending</span>
+            }
+            @if (item.requests !== null) {
+              <span class="req-count">{{ item.requests.length }} request{{ item.requests.length !== 1 ? 's' : '' }}</span>
+            }
+            <span class="chevron">{{ item.expanded ? '▲' : '▼' }}</span>
+          </button>
+
+          @if (item.expanded) {
+            <div class="requests-panel">
+              @if (item.loading) {
+                <app-skeleton type="list" [count]="2" />
+              } @else if (!item.requests || item.requests.length === 0) {
+                <p class="no-requests">No collaboration requests yet.</p>
+              } @else {
+                <div class="request-list">
+                  @for (req of item.requests; track req.id) {
+                    <div class="request-row" [class.pending]="req.status === CollaborationStatus.Pending">
+                      <div class="req-info">
+                        <span class="req-name">{{ req.requesterDisplayName }}</span>
+                        @if (req.message) { <span class="req-msg">"{{ req.message }}"</span> }
+                        <span class="req-date">{{ req.createdAt | date:'mediumDate' }}</span>
+                      </div>
+                      <div class="req-actions">
+                        <span class="status-badge" [class]="'s-' + req.status">{{ statusLabel(req.status) }}</span>
+                        @if (req.status === CollaborationStatus.Pending) {
+                          <button (click)="accept(item, req)" class="btn-sm btn-accept">Accept</button>
+                          <button (click)="reject(item, req)" class="btn-sm btn-reject">Reject</button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,40 @@
+.page { max-width: 860px; }
+.page-header { margin-bottom: var(--space-5); }
+.page-header h1 { margin: 0 0 var(--space-1); }
+.status-msg { color: var(--text-muted); }
+.status-msg a { color: var(--accent-strong); }
+
+.project-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.project-item { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-md); overflow: hidden; }
+.project-item.expanded { border-color: var(--accent); }
+
+.project-toggle { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: none; color: var(--text); cursor: pointer; text-align: left; font-size: var(--fs-md); }
+.project-toggle:hover { background: var(--surface-hover); }
+.project-item.expanded .project-toggle { background: var(--accent-soft); }
+.toggle-title { font-weight: 700; flex: 1; }
+.pending-badge { background: var(--warning); color: var(--on-warning); padding: 0.15rem var(--space-3); border-radius: 10px; font-size: var(--fs-xs); font-weight: 700; }
+.req-count { font-size: var(--fs-sm); color: var(--text-muted); }
+.chevron { font-size: var(--fs-xs); color: var(--text-faint); }
+
+.requests-panel { padding: var(--space-4); }
+.no-requests { color: var(--text-faint); font-style: italic; margin: 0; }
+.request-list { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.request-row { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); flex-wrap: wrap; gap: var(--space-2); }
+.request-row.pending { background: var(--warning-soft); border: 1px solid var(--warning); }
+.req-info { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+.req-name { font-weight: 700; font-size: var(--fs-sm); }
+.req-msg { font-style: italic; font-size: var(--fs-sm); color: var(--text-muted); }
+.req-date { font-size: var(--fs-xs); color: var(--text-faint); }
+.req-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+.status-badge { padding: 0.2rem var(--space-3); border-radius: 10px; font-size: var(--fs-xs); font-weight: 700; }
+.s-0 { background: var(--warning-soft); color: var(--warning); }
+.s-1 { background: var(--success-soft); color: var(--success); }
+.s-2 { background: var(--danger-soft); color: var(--danger); }
+.s-3 { background: var(--surface-2); color: var(--text-muted); }
+
+.btn-sm { padding: 0.3rem var(--space-3); border: none; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--fs-sm); font-weight: 600; transition: filter 0.1s; }
+.btn-sm:hover { filter: brightness(1.12); }
+.btn-accept { background: var(--success); color: var(--on-success); }
+.btn-reject { background: var(--danger); color: var(--on-danger); }

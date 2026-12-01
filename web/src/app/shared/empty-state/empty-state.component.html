@@ -1,0 +1,8 @@
+<div class="empty-state">
+  <span class="empty-icon">{{ icon }}</span>
+  <h3 class="empty-title">{{ title }}</h3>
+  @if (subtitle) { <p class="empty-subtitle">{{ subtitle }}</p> }
+  @if (ctaLabel && ctaLink) {
+    <a class="empty-cta" [routerLink]="ctaLink">{{ ctaLabel }}</a>
+  }
+</div>

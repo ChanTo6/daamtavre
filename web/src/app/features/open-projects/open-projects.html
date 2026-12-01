@@ -1,0 +1,60 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Open Projects</h1>
+    <p class="subtitle">Projects open for remixing and collaboration</p>
+  </div>
+
+  <div class="filters">
+    <input [(ngModel)]="filterSearch" class="filter-input" placeholder="Search..." />
+    <select [(ngModel)]="filterType" class="filter-select">
+      @for (opt of projectTypeOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+    <input [(ngModel)]="filterGenre" class="filter-input" placeholder="Filter by genre..." />
+    <button (click)="load()" class="btn-apply">Apply</button>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton type="card-grid" [count]="6" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (projects().length === 0) {
+    <app-empty-state icon="🎵" title="No open projects found"
+      subtitle="Be the first to open a project for collaboration"
+      ctaLabel="Browse All Projects" ctaLink="/projects" />
+  } @else {
+    <div class="project-grid">
+      @for (p of paginatedItems; track p.id) {
+        <a [routerLink]="['/projects', p.id]" class="project-card">
+          <div class="card-header">
+            <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+            <span class="remix-badge">Open for Remix</span>
+          </div>
+          <h3 class="card-title">{{ p.title }}</h3>
+          @if (p.description) {
+            <p class="card-desc">{{ p.description }}</p>
+          }
+          <div class="card-meta">
+            <span class="owner">by {{ p.ownerDisplayName }}</span>
+            @if (p.genre) {
+              <span class="genre">{{ p.genre }}</span>
+            }
+          </div>
+          @if (p.ratingsCount > 0) {
+            <div class="card-rating">
+              <span class="stars">
+                @for (s of stars(p.averageRating); track $index) {
+                  <span [class.filled]="s.filled">★</span>
+                }
+              </span>
+              <span class="rating-count">({{ p.ratingsCount }})</span>
+            </div>
+          }
+        </a>
+      }
+    </div>
+    <app-pagination [totalItems]="totalCount" [pageSize]="pageSize"
+      [currentPage]="currentPage" (pageChange)="onPageChange($event)" />
+  }
+</div>

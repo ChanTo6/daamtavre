@@ -1,0 +1,87 @@
+<div class="page">
+  @if (loading()) {
+    <app-skeleton type="detail" [count]="3" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else if (profile(); as p) {
+    <div class="profile-header">
+      <h1 class="display-name">{{ p.displayName }}</h1>
+      <p class="member-since">Member since {{ p.memberSince | date:'mediumDate' }}</p>
+      @if (p.bio) { <p class="bio">{{ p.bio }}</p> }
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-value">{{ p.stats.projectsOwned }}</span>
+        <span class="stat-label">Projects</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ p.stats.projectsPublished }}</span>
+        <span class="stat-label">Published</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ p.stats.collaborationsCount }}</span>
+        <span class="stat-label">Collaborations</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ p.stats.forksReceived }}</span>
+        <span class="stat-label">Forks Received</span>
+      </div>
+      @if (p.stats.averageRatingReceived != null) {
+        <div class="stat-card">
+          <span class="stat-value">{{ p.stats.averageRatingReceived!.toFixed(1) }}</span>
+          <span class="stat-label">Avg Rating</span>
+        </div>
+      }
+    </div>
+
+    @if (p.stats.projectsOwned > 0) {
+      <div class="stat-bar-row">
+        <span>Published</span>
+        <div class="progress-track"><div class="progress-fill" [style.width.%]="publishedPct()"></div></div>
+        <span>{{ p.stats.projectsPublished }}/{{ p.stats.projectsOwned }}</span>
+      </div>
+    }
+
+    @if (p.projects.length > 0) {
+      <section class="section">
+        <h2 class="section-title">Projects</h2>
+        <div class="project-grid">
+          @for (proj of p.projects; track proj.id) {
+            <a [routerLink]="['/projects', proj.id]" class="project-card">
+              <div class="card-badges">
+                <span class="type-badge">{{ projectTypeLabels[proj.projectType] }}</span>
+                @if (proj.isPublished) { <span class="pub-badge">Published</span> }
+              </div>
+              <h3 class="card-title">{{ proj.title }}</h3>
+              @if (proj.description) { <p class="card-desc">{{ proj.description }}</p> }
+              @if (proj.ratingsCount > 0) {
+                <div class="card-rating">
+                  <span class="stars">@for (s of stars(proj.averageRating); track $index) { <span [class.filled]="s.filled">★</span> }</span>
+                  <span class="rc">({{ proj.ratingsCount }})</span>
+                </div>
+              }
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    @if (p.collaborations.length > 0) {
+      <section class="section">
+        <h2 class="section-title">Collaborations</h2>
+        <div class="project-grid">
+          @for (proj of p.collaborations; track proj.id) {
+            <a [routerLink]="['/projects', proj.id]" class="project-card">
+              <div class="card-badges">
+                <span class="type-badge">{{ projectTypeLabels[proj.projectType] }}</span>
+              </div>
+              <h3 class="card-title">{{ proj.title }}</h3>
+              <p class="collab-owner">by {{ proj.ownerDisplayName }}</p>
+            </a>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

@@ -1,0 +1,15 @@
+@if (totalPages > 1) {
+  <nav class="pagination" aria-label="Pagination">
+    <button class="page-btn" aria-label="Previous page" [disabled]="currentPage === 1" (click)="go(currentPage - 1)">‹ Prev</button>
+    @for (p of pages; track p) {
+      <button
+        class="page-btn"
+        [class.active]="p === currentPage"
+        [attr.aria-current]="p === currentPage ? 'page' : null"
+        [attr.aria-label]="'Page ' + p"
+        (click)="go(p)"
+      >{{ p }}</button>
+    }
+    <button class="page-btn" aria-label="Next page" [disabled]="currentPage === totalPages" (click)="go(currentPage + 1)">Next ›</button>
+  </nav>
+}

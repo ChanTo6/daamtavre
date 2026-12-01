@@ -1,0 +1,73 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Dashboard</h1>
+    <p class="welcome">Welcome back, {{ auth.currentUser()?.displayName }}!</p>
+  </div>
+
+  @if (loading()) {
+    <app-skeleton type="list" [count]="4" />
+  } @else if (error()) {
+    <p class="error-msg">{{ error() }}</p>
+  } @else {
+    <div class="stats-row">
+      <div class="stat-card">
+        <span class="stat-value">{{ summary()?.totalProjects ?? 0 }}</span>
+        <span class="stat-label">Total Projects</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ published }}</span>
+        <span class="stat-label">Published</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ drafts }}</span>
+        <span class="stat-label">Drafts</span>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <h2>My Projects</h2>
+      <a [routerLink]="['/projects', 'create']" class="btn-primary">+ New Project</a>
+    </div>
+
+    @if (projects().length === 0) {
+      <app-empty-state icon="🎼" title="No projects yet"
+        subtitle="Create your first music project to get started"
+        ctaLabel="Create New Project" ctaLink="/projects/create" />
+    } @else {
+      <div class="project-list">
+        @for (p of projects(); track p.id) {
+          <a [routerLink]="['/projects', p.id]" class="project-row">
+            <div class="row-main">
+              <span class="row-title">{{ p.title }}</span>
+              @if (p.genre) { <span class="row-genre">{{ p.genre }}</span> }
+            </div>
+            <div class="row-badges">
+              <span class="type-badge">{{ projectTypeLabels[p.projectType] }}</span>
+              @if (p.isPublished) { <span class="pub-badge">Published</span> }
+              @else { <span class="draft-badge">Draft</span> }
+            </div>
+            @if (p.ratingsCount > 0) {
+              <div class="row-rating">
+                <span class="stars">
+                  @for (s of p.starsDisplay; track $index) {
+                    <span [class.filled]="s.filled">★</span>
+                  }
+                </span>
+                <span class="rc">({{ p.ratingsCount }})</span>
+              </div>
+            }
+          </a>
+        }
+      </div>
+      <div class="view-all">
+        <a [routerLink]="['/projects']" [queryParams]="{ mine: true }">View all my projects →</a>
+      </div>
+    }
+
+    <div class="quick-links">
+      <a [routerLink]="['/profiles', 'me']" class="quick-link">My Profile</a>
+      <a [routerLink]="['/collaboration']" class="quick-link">Collaboration Requests</a>
+      <a [routerLink]="['/open-projects']" class="quick-link">Browse Open Projects</a>
+    </div>
+  }
+</div>
