@@ -11,6 +11,6 @@ public class ForkProjectRequest
     [MaxLength(5000)]
     public string? Description { get; set; }
 
-    [Required]
+    [Required, EnumDataType(typeof(DerivationType))]
     public DerivationType DerivationType { get; set; }
 }

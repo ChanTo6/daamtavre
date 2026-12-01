@@ -16,15 +16,18 @@ public class CommentsController : ControllerBase
     private readonly ApplicationDbContext _context;
     private readonly IProjectAccessService _access;
     private readonly IContentModerationService _moderation;
+    private readonly ILogger<CommentsController> _logger;
 
     public CommentsController(
         ApplicationDbContext context,
         IProjectAccessService access,
-        IContentModerationService moderation)
+        IContentModerationService moderation,
+        ILogger<CommentsController> logger)
     {
         _context = context;
         _access = access;
         _moderation = moderation;
+        _logger = logger;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -152,6 +155,10 @@ public class CommentsController : ControllerBase
 
         _context.ProjectComments.Remove(comment);
         await _context.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Comment {CommentId} on project {ProjectId} by {AuthorId} deleted by {UserId}",
+            commentId, projectId, comment.AuthorId, CurrentUserId);
         return NoContent();
     }
 }

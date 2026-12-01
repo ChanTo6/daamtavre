@@ -46,6 +46,8 @@ public class AdminController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25)
     {
+        _logger.LogInformation("Moderator {UserId} opened the report queue (status {Status}, page {Page})", CurrentUserId, status, page);
+
         var query = _context.ContentReports.Include(r => r.Reporter).AsQueryable();
 
         if (status.HasValue)

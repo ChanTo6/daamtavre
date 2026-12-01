@@ -267,6 +267,10 @@ namespace daamtavre.api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProjectId", "RequesterId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 0");
+
                     b.HasIndex("ProjectId", "Status");
 
                     b.HasIndex("RequesterId", "Status");
@@ -317,13 +321,15 @@ namespace daamtavre.api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReporterId");
-
                     b.HasIndex("ReviewedById");
 
                     b.HasIndex("Status", "CreatedAt");
 
                     b.HasIndex("TargetType", "TargetId");
+
+                    b.HasIndex("ReporterId", "TargetType", "TargetId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 0");
 
                     b.ToTable("ContentReports");
                 });
@@ -580,7 +586,8 @@ namespace daamtavre.api.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "VersionNumber")
+                        .IsUnique();
 
                     b.ToTable("ProjectVersions");
                 });

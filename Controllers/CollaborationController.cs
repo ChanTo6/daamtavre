@@ -17,11 +17,16 @@ public class CollaborationController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IProjectAccessService _access;
+    private readonly ILogger<CollaborationController> _logger;
 
-    public CollaborationController(ApplicationDbContext context, IProjectAccessService access)
+    public CollaborationController(
+        ApplicationDbContext context,
+        IProjectAccessService access,
+        ILogger<CollaborationController> logger)
     {
         _context = context;
         _access = access;
+        _logger = logger;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -116,7 +121,19 @@ public class CollaborationController : ControllerBase
         };
 
         _context.CollaborationRequests.Add(collaborationRequest);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // A concurrent request got there first.
+            return BadRequest("You already have a pending request for this project.");
+        }
+
+        _logger.LogInformation(
+            "Collaboration request {RequestId} created on project {ProjectId} by {UserId}",
+            collaborationRequest.Id, projectId, CurrentUserId);
 
         await _context.Entry(collaborationRequest).Reference(r => r.Requester).LoadAsync();
 
@@ -153,6 +170,8 @@ public class CollaborationController : ControllerBase
 
         _context.CollaborationRequests.Remove(collaborationRequest);
         await _context.SaveChangesAsync();
+
+        _logger.LogInformation("Collaboration request {RequestId} withdrawn by {UserId}", id, CurrentUserId);
         return NoContent();
     }
 
@@ -180,6 +199,11 @@ public class CollaborationController : ControllerBase
         collaborationRequest.Status = newStatus;
         collaborationRequest.RespondedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+
+        // Accepting grants upload rights on the project, so this is an access-control change.
+        _logger.LogInformation(
+            "Collaboration request {RequestId} on project {ProjectId} set to {Status} by owner {UserId} (requester {RequesterId})",
+            id, collaborationRequest.ProjectId, newStatus, CurrentUserId, collaborationRequest.RequesterId);
         return NoContent();
     }
 }

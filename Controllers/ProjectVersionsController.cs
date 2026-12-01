@@ -3,6 +3,7 @@ using daamtavre.api.DTOs.Projects;
 using daamtavre.api.DTOs.Versions;
 using daamtavre.api.Extensions;
 using daamtavre.api.Models;
+using daamtavre.api.Models.Enums;
 using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,11 +17,16 @@ public class ProjectVersionsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IProjectAccessService _access;
+    private readonly ILogger<ProjectVersionsController> _logger;
 
-    public ProjectVersionsController(ApplicationDbContext context, IProjectAccessService access)
+    public ProjectVersionsController(
+        ApplicationDbContext context,
+        IProjectAccessService access,
+        ILogger<ProjectVersionsController> logger)
     {
         _context = context;
         _access = access;
+        _logger = logger;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -96,6 +102,7 @@ public class ProjectVersionsController : ControllerBase
             .Include(a => a.UploadedBy)
             .Include(a => a.ProjectVersion)
             .Where(a => a.ProjectId == projectId
+                        && a.UploadStatus == AssetUploadStatus.Approved
                         && a.ProjectVersion != null
                         && a.ProjectVersion.VersionNumber <= versionNumber)
             .OrderBy(a => a.UploadedAt)
@@ -133,6 +140,12 @@ public class ProjectVersionsController : ControllerBase
             return BadRequest("One or more assets are already part of a version.");
         }
 
+        // A version is what other people browse, so it may only contain files that passed the scan.
+        if (assets.Any(a => a.UploadStatus != AssetUploadStatus.Approved))
+        {
+            return BadRequest("Only files that have passed the virus scan can be added to a version.");
+        }
+
         var nextVersionNumber = await _context.ProjectVersions
             .Where(v => v.ProjectId == projectId)
             .Select(v => v.VersionNumber)
@@ -154,7 +167,19 @@ public class ProjectVersionsController : ControllerBase
         }
 
         _context.ProjectVersions.Add(version);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Another contributor created a version at the same moment and took this number.
+            return Conflict("Someone else just created a version. Try again.");
+        }
+
+        _logger.LogInformation(
+            "Version {VersionNumber} created on project {ProjectId} by {UserId} with {AssetCount} asset(s)",
+            version.VersionNumber, projectId, CurrentUserId, assets.Count);
 
         await _context.Entry(version).Reference(v => v.CreatedBy).LoadAsync();
         foreach (var asset in assets)

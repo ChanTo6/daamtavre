@@ -1,9 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using daamtavre.api.Data;
 using daamtavre.api.DTOs.Projects;
 using daamtavre.api.Models;
 using daamtavre.api.Models.Enums;
+using daamtavre.api.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -140,5 +143,61 @@ public class ProjectsControllerForkTests : IClassFixture<CustomWebApplicationFac
         Assert.Single(fork!.Assets);
         Assert.Equal("approved.mp3", fork.Assets[0].FileName);
         Assert.Equal(AssetUploadStatus.Approved, fork.Assets[0].UploadStatus);
+    }
+
+    /// <summary>Creates a user directly and signs a token for it, rather than going through
+    /// /api/auth/register: that endpoint's per-IP rate limit is shared by the whole test run.</summary>
+    private async Task<(string UserId, string AccessToken)> SeedUserWithTokenAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var email = $"{Guid.NewGuid():N}@test.local";
+        var user = new ApplicationUser { UserName = email, Email = email, DisplayName = "Owner" };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+
+        var token = scope.ServiceProvider.GetRequiredService<ITokenService>().CreateToken(user, []);
+        return (user.Id, token);
+    }
+
+    private static HttpRequestMessage NewBearerRequest(HttpMethod method, string url, string accessToken, object? body = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return request;
+    }
+
+    [Fact]
+    public async Task GetProject_HidesUnapprovedAssetsFromVisitorsButNotFromTheOwner()
+    {
+        var (ownerId, ownerToken) = await SeedUserWithTokenAsync();
+        var projectId = await SeedForkableProjectAsync(ownerId);
+
+        var visitorView = await _client.GetFromJsonAsync<MusicProjectDetailDto>($"/api/projects/{projectId}");
+        Assert.Equal(["approved.mp3"], visitorView!.Assets.Select(a => a.FileName));
+
+        var ownerResponse = await _client.SendAsync(NewBearerRequest(HttpMethod.Get, $"/api/projects/{projectId}", ownerToken));
+        var ownerView = await ownerResponse.Content.ReadFromJsonAsync<MusicProjectDetailDto>();
+        Assert.Equal(3, ownerView!.Assets.Count);
+    }
+
+    [Fact]
+    public async Task UpdateProject_RejectsAnUndefinedStatusValue()
+    {
+        var (ownerId, ownerToken) = await SeedUserWithTokenAsync();
+        var projectId = await SeedForkableProjectAsync(ownerId);
+
+        var response = await _client.SendAsync(NewBearerRequest(HttpMethod.Put, $"/api/projects/{projectId}", ownerToken, new
+        {
+            Title = "Renamed",
+            ProjectType = ProjectType.LyricsOnly,
+            Status = 99,
+            IsOpenForRemix = true
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

@@ -19,15 +19,23 @@ namespace daamtavre.api.Controllers;
 [Route("api/projects")]
 public class ProjectAssetsController : ControllerBase
 {
+    private const int MaxStoredFileNameLength = 255;
+
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
     private readonly IProjectAccessService _access;
+    private readonly ILogger<ProjectAssetsController> _logger;
 
-    public ProjectAssetsController(ApplicationDbContext context, IFileStorageService fileStorageService, IProjectAccessService access)
+    public ProjectAssetsController(
+        ApplicationDbContext context,
+        IFileStorageService fileStorageService,
+        IProjectAccessService access,
+        ILogger<ProjectAssetsController> logger)
     {
         _context = context;
         _fileStorageService = fileStorageService;
         _access = access;
+        _logger = logger;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -77,16 +85,16 @@ public class ProjectAssetsController : ControllerBase
         {
             if (!FileSignatureValidator.MatchesExtension(fileStream, extension))
             {
+                _logger.LogWarning(
+                    "Upload rejected for project {ProjectId} by {UserId}: content does not match extension {Extension}",
+                    id, CurrentUserId, extension);
                 return BadRequest("The file's content doesn't match its extension.");
             }
         }
 
-        var currentUsage = await _context.ProjectAssets
-            .Where(a => a.UploadedById == CurrentUserId && a.UploadStatus != AssetUploadStatus.Rejected)
-            .SumAsync(a => a.FileSizeBytes);
-        if (currentUsage + request.File.Length > AssetTypeRules.MaxTotalBytesPerUser)
+        if (await GetStorageUsageAsync() + request.File.Length > AssetTypeRules.MaxTotalBytesPerUser)
         {
-            return BadRequest($"You've reached your {AssetTypeRules.MaxTotalBytesPerUser / 1_000_000}MB storage quota. Delete some files or contact support to free up space.");
+            return QuotaExceeded();
         }
 
         var (filePath, fileSize) = await _fileStorageService.SaveFileAsync(request.File, $"projects/{id}");
@@ -95,9 +103,9 @@ public class ProjectAssetsController : ControllerBase
         {
             ProjectId = id,
             AssetType = request.AssetType,
-            FileName = request.File.FileName,
+            FileName = SanitizeFileName(request.File.FileName, extension),
             FilePath = filePath,
-            ContentType = request.File.ContentType,
+            ContentType = AssetTypeRules.GetContentType(extension),
             FileSizeBytes = fileSize,
             Notes = request.Notes,
             UploadedById = CurrentUserId,
@@ -107,6 +115,21 @@ public class ProjectAssetsController : ControllerBase
         _context.ProjectAssets.Add(asset);
         project.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+
+        // Re-checked after the insert: parallel uploads each pass the first check against the
+        // same old total. If the committed total is now over the limit this upload backs out.
+        if (await GetStorageUsageAsync() > AssetTypeRules.MaxTotalBytesPerUser)
+        {
+            _context.ProjectAssets.Remove(asset);
+            await _context.SaveChangesAsync();
+            _fileStorageService.DeleteFile(filePath);
+            _logger.LogWarning("Upload by {UserId} backed out: concurrent uploads exceeded the storage quota", CurrentUserId);
+            return QuotaExceeded();
+        }
+
+        _logger.LogInformation(
+            "Asset {AssetId} uploaded to project {ProjectId} by {UserId} ({AssetType}, {FileSizeBytes} bytes)",
+            asset.Id, id, CurrentUserId, request.AssetType, fileSize);
 
         await _context.Entry(asset).Reference(a => a.UploadedBy).LoadAsync();
 
@@ -150,6 +173,31 @@ public class ProjectAssetsController : ControllerBase
             return NotFound();
         }
 
-        return PhysicalFile(fullPath, string.IsNullOrEmpty(asset.ContentType) ? "application/octet-stream" : asset.ContentType, asset.FileName);
+        // Content type re-derived from the stored path rather than the saved ContentType column:
+        // rows written before the upload fix hold whatever the client claimed.
+        return PhysicalFile(fullPath, AssetTypeRules.GetContentType(Path.GetExtension(asset.FilePath)), asset.FileName);
+    }
+
+    private Task<long> GetStorageUsageAsync() =>
+        _context.ProjectAssets
+            .Where(a => a.UploadedById == CurrentUserId && a.UploadStatus != AssetUploadStatus.Rejected)
+            .SumAsync(a => a.FileSizeBytes);
+
+    private BadRequestObjectResult QuotaExceeded() =>
+        BadRequest($"You've reached your {AssetTypeRules.MaxTotalBytesPerUser / 1_000_000}MB storage quota. Delete some files or contact support to free up space.");
+
+    /// <summary>The client's file name is only ever a display label, but it is still untrusted:
+    /// strip any directory part and control characters, and cap the length.</summary>
+    private static string SanitizeFileName(string clientFileName, string extension)
+    {
+        var name = new string(Path.GetFileName(clientFileName).Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            name = $"file{extension}";
+        }
+
+        return name.Length <= MaxStoredFileNameLength
+            ? name
+            : name[..(MaxStoredFileNameLength - extension.Length)] + extension;
     }
 }

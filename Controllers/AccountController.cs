@@ -21,6 +21,7 @@ public class AccountController : ControllerBase
     public const string DeleteConfirmationPhrase = "DELETE";
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IAccountDeletionService _deletion;
     private readonly IEmailSender _emailSender;
@@ -30,6 +31,7 @@ public class AccountController : ControllerBase
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
         IRefreshTokenService refreshTokens,
         IAccountDeletionService deletion,
         IEmailSender emailSender,
@@ -38,6 +40,7 @@ public class AccountController : ControllerBase
         ILogger<AccountController> logger)
     {
         _userManager = userManager;
+        _signInManager = signInManager;
         _refreshTokens = refreshTokens;
         _deletion = deletion;
         _emailSender = emailSender;
@@ -57,6 +60,7 @@ public class AccountController : ControllerBase
         var result = await _refreshTokens.RedeemAsync(request.RefreshToken);
         if (result is null)
         {
+            _logger.LogInformation("Refresh token rejected from {RemoteIp}", HttpContext.Connection.RemoteIpAddress);
             return Unauthorized("That session has expired. Please sign in again.");
         }
 
@@ -155,6 +159,7 @@ public class AccountController : ControllerBase
     /// </summary>
     [HttpDelete("me")]
     [Authorize]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> DeleteMe(DeleteAccountRequest request)
     {
         if (!string.Equals(request.Confirmation, DeleteConfirmationPhrase, StringComparison.Ordinal))
@@ -168,7 +173,15 @@ public class AccountController : ControllerBase
             return NotFound();
         }
 
-        if (!await _userManager.CheckPasswordAsync(user, request.Password))
+        // Same lockout as login: otherwise a stolen session could guess the password here
+        // without limit, then use it to take the account over.
+        var passwordCheck = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (passwordCheck.IsLockedOut)
+        {
+            _logger.LogWarning("Account deletion blocked for user {UserId}: account is locked out.", user.Id);
+            return Unauthorized("Too many failed attempts. Try again later.");
+        }
+        if (!passwordCheck.Succeeded)
         {
             _logger.LogWarning("Account deletion rejected for user {UserId}: wrong password.", user.Id);
             return Unauthorized("That password is not correct.");

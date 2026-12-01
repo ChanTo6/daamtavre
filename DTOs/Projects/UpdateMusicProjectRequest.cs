@@ -14,10 +14,10 @@ public class UpdateMusicProjectRequest
     [MaxLength(50)]
     public string? Genre { get; set; }
 
-    [Required]
+    [Required, EnumDataType(typeof(ProjectType))]
     public ProjectType ProjectType { get; set; }
 
-    [Required]
+    [Required, EnumDataType(typeof(ProjectStatus))]
     public ProjectStatus Status { get; set; }
 
     public bool IsOpenForRemix { get; set; }

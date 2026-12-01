@@ -3,6 +3,7 @@ using daamtavre.api.DTOs.Moderation;
 using daamtavre.api.Extensions;
 using daamtavre.api.Models;
 using daamtavre.api.Models.Enums;
+using daamtavre.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,11 +18,16 @@ namespace daamtavre.api.Controllers;
 public class ReportsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IProjectAccessService _access;
     private readonly ILogger<ReportsController> _logger;
 
-    public ReportsController(ApplicationDbContext context, ILogger<ReportsController> logger)
+    public ReportsController(
+        ApplicationDbContext context,
+        IProjectAccessService access,
+        ILogger<ReportsController> logger)
     {
         _context = context;
+        _access = access;
         _logger = logger;
     }
 
@@ -63,7 +69,14 @@ public class ReportsController : ControllerBase
             Details = request.Details,
         });
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            return BadRequest("You've already reported this. We're looking at it.");
+        }
 
         _logger.LogWarning(
             "Content reported: {TargetType} {TargetId} by {UserId} for {Reason}",
@@ -110,7 +123,15 @@ public class ReportsController : ControllerBase
         if (!alreadyBlocked)
         {
             _context.UserBlocks.Add(new UserBlock { BlockerId = CurrentUserId, BlockedId = userId });
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                _logger.LogInformation("User {UserId} blocked {BlockedUserId}", CurrentUserId, userId);
+            }
+            catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+            {
+                // A concurrent request already created the block, which is the outcome asked for.
+            }
         }
 
         return NoContent();
@@ -129,22 +150,33 @@ public class ReportsController : ControllerBase
 
         _context.UserBlocks.Remove(block);
         await _context.SaveChangesAsync();
+        _logger.LogInformation("User {UserId} unblocked {BlockedUserId}", CurrentUserId, userId);
         return NoContent();
     }
 
-    /// <summary>Owner of the reported item, or null if it's gone. Doubles as the
-    /// existence check and the "don't report yourself" check.</summary>
-    private async Task<string?> ResolveTargetOwnerAsync(ReportTargetType targetType, int targetId) =>
-        targetType switch
+    /// <summary>Owner of the reported item, or null if it's gone or the caller can't see it.
+    /// Doubles as the existence check and the "don't report yourself" check. Checking visibility
+    /// stops the endpoint confirming that an unpublished project or its comments exist.</summary>
+    private async Task<string?> ResolveTargetOwnerAsync(ReportTargetType targetType, int targetId)
+    {
+        switch (targetType)
         {
-            ReportTargetType.Project => await _context.MusicProjects
-                .Where(p => p.Id == targetId)
-                .Select(p => p.OwnerId)
-                .FirstOrDefaultAsync(),
-            ReportTargetType.Comment => await _context.ProjectComments
-                .Where(c => c.Id == targetId)
-                .Select(c => c.AuthorId)
-                .FirstOrDefaultAsync(),
-            _ => null,
-        };
+            case ReportTargetType.Project:
+                var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == targetId);
+                return project is not null && await _access.CanViewAsync(project, CurrentUserId)
+                    ? project.OwnerId
+                    : null;
+
+            case ReportTargetType.Comment:
+                var comment = await _context.ProjectComments
+                    .Include(c => c.Project)
+                    .FirstOrDefaultAsync(c => c.Id == targetId);
+                return comment?.Project is not null && await _access.CanViewAsync(comment.Project, CurrentUserId)
+                    ? comment.AuthorId
+                    : null;
+
+            default:
+                return null;
+        }
+    }
 }

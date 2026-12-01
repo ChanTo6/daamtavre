@@ -121,25 +121,37 @@ public class ProjectsController : ControllerBase
             return NotFound();
         }
 
-        if (!await _access.CanViewAsync(project, CurrentUserIdOrNull))
+        var userId = CurrentUserIdOrNull;
+        if (!await _access.CanViewAsync(project, userId))
         {
             return NotFound();
         }
 
-        return Ok(ProjectMapper.ToDetailDto(project));
+        var dto = ProjectMapper.ToDetailDto(project);
+
+        // Files still being scanned, or rejected (whose reason can name the detected virus), are
+        // the uploader's and collaborators' business, not every visitor's.
+        if (userId is null || !await _access.IsContributorAsync(project, userId))
+        {
+            dto.Assets = dto.Assets.Where(a => a.UploadStatus == AssetUploadStatus.Approved).ToList();
+        }
+
+        return Ok(dto);
     }
 
     [HttpGet("{id:int}/derivatives")]
     [AllowAnonymous]
     public async Task<ActionResult<List<MusicProjectSummaryDto>>> GetDerivatives(int id)
     {
-        var projectExists = await _context.MusicProjects.AnyAsync(p => p.Id == id);
-        if (!projectExists)
+        var userId = CurrentUserIdOrNull;
+
+        // Same visibility rule as the project itself, so this can't be used to probe whether
+        // an unpublished project id exists.
+        var parent = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == id);
+        if (parent is null || !await _access.CanViewAsync(parent, userId))
         {
             return NotFound();
         }
-
-        var userId = CurrentUserIdOrNull;
 
         var derivatives = await _context.MusicProjects
             .Include(p => p.Owner)
@@ -191,6 +203,7 @@ public class ProjectsController : ControllerBase
 
         _context.MusicProjects.Add(project);
         await _context.SaveChangesAsync();
+        _logger.LogInformation("Project {ProjectId} created by {UserId}", project.Id, CurrentUserId);
 
         await _context.Entry(project).Reference(p => p.Owner).LoadAsync();
 
@@ -253,6 +266,7 @@ public class ProjectsController : ControllerBase
 
         _context.MusicProjects.Add(fork);
         await _context.SaveChangesAsync();
+        _logger.LogInformation("Project {ProjectId} forked from {SourceProjectId} by {UserId}", fork.Id, source.Id, CurrentUserId);
 
         await _context.Entry(fork).Reference(p => p.Owner).LoadAsync();
         await _context.Entry(fork).Reference(p => p.ParentProject).LoadAsync();
@@ -288,6 +302,7 @@ public class ProjectsController : ControllerBase
         project.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+        _logger.LogInformation("Project {ProjectId} updated by {UserId}", id, CurrentUserId);
         return NoContent();
     }
 

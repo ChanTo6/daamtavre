@@ -5,13 +5,13 @@ namespace daamtavre.api.DTOs.Moderation;
 
 public class CreateReportRequest
 {
-    [Required]
+    [Required, EnumDataType(typeof(ReportTargetType))]
     public ReportTargetType TargetType { get; set; }
 
     [Required]
     public int TargetId { get; set; }
 
-    [Required]
+    [Required, EnumDataType(typeof(ReportReason))]
     public ReportReason Reason { get; set; }
 
     [MaxLength(1000)]

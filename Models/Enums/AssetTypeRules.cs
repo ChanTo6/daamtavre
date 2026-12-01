@@ -19,6 +19,20 @@ public static class AssetTypeRules
 
     private static readonly AssetType[] UploadableAssetTypes = [AssetType.Lyrics, AssetType.FullTrack];
 
+    // The Content-Type a file is served with comes from here, never from the uploading client.
+    private static readonly Dictionary<string, string> ContentTypesByExtension = new()
+    {
+        [".mp3"] = "audio/mpeg",
+        [".wav"] = "audio/wav",
+        [".ogg"] = "audio/ogg",
+        [".m4a"] = "audio/mp4",
+        [".flac"] = "audio/flac",
+        [".pdf"] = "application/pdf",
+        [".doc"] = "application/msword",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        [".txt"] = "text/plain; charset=utf-8",
+    };
+
     // Documents never legitimately need to be large; audio can, but is still capped well
     // below the 100MB+ files a bad-faith upload could otherwise try to push through.
     private static readonly Dictionary<AssetType, long> MaxFileSizeBytesByAssetType = new()
@@ -43,4 +57,7 @@ public static class AssetTypeRules
 
     public static long GetMaxFileSizeBytes(AssetType assetType) =>
         MaxFileSizeBytesByAssetType[assetType];
+
+    public static string GetContentType(string extension) =>
+        ContentTypesByExtension.GetValueOrDefault(extension.ToLowerInvariant(), "application/octet-stream");
 }

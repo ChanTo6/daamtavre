@@ -24,6 +24,10 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Dev-only stand-ins (unscanned uploads, reset links written to the log) are allowed only here.
+// Keying the guards off IsProduction() alone would let a Staging deployment use them silently.
+var isLocalEnvironment = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+
 // Reads the Sentry:Dsn/Sentry:TracesSampleRate config section automatically. The DSN is not
 // set in any committed appsettings file (set it via `dotnet user-secrets` locally or the
 // Sentry__Dsn environment variable elsewhere) - it's not highly sensitive (write-only,
@@ -179,6 +183,9 @@ builder.Services
 
                 if (revocations.IsRevoked(userId, DateTimeOffset.FromUnixTimeSeconds(issuedAtUnix).UtcDateTime))
                 {
+                    context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>().LogWarning(
+                        "Revoked access token presented for user {UserId} from {RemoteIp} on {Path}",
+                        userId, context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Request.Path);
                     context.Fail("This session has been revoked.");
                 }
 
@@ -233,11 +240,11 @@ builder.Services.AddScoped<AssetScanService>();
 if (string.IsNullOrWhiteSpace(builder.Configuration["ClamAv:Host"]))
 {
     // Letting uploads bypass scanning is acceptable for local/dev work but must never happen
-    // silently in Production - fail fast the same way the JWT key/connection string do.
-    if (builder.Environment.IsProduction())
+    // silently in a deployed environment - fail fast the same way the JWT key/connection string do.
+    if (!isLocalEnvironment)
     {
         throw new InvalidOperationException(
-            "ClamAv:Host is not set. Uploads would be accepted without virus scanning in Production. Configure ClamAv:Host (and ClamAv:Port if not the 3310 default) via an environment variable before deploying.");
+            "ClamAv:Host is not set. Uploads would be accepted without virus scanning. Configure ClamAv:Host (and ClamAv:Port if not the 3310 default) via an environment variable before deploying.");
     }
 
     builder.Services.AddScoped<IVirusScanner, NullVirusScanner>();
@@ -252,7 +259,8 @@ else
 // worse than no reset flow at all, because the UI promises an email that never arrives.
 if (string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
 {
-    if (builder.Environment.IsProduction())
+    // LoggingEmailSender writes the reset token into the log, so it is a local-only tool.
+    if (!isLocalEnvironment)
     {
         throw new InvalidOperationException(
             "Smtp:Host is not set. Password reset emails would be written to the log instead of " +
@@ -265,6 +273,14 @@ if (string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
 else
 {
     builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+}
+
+// Without a template the reset email carries the raw token instead of a link.
+if (!isLocalEnvironment &&
+    builder.Configuration["PasswordReset:UrlTemplate"]?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) != true)
+{
+    throw new InvalidOperationException(
+        "PasswordReset:UrlTemplate must be set to an https:// URL containing {token} and {email} before deploying.");
 }
 
 builder.Services.AddSignalR();
@@ -384,6 +400,15 @@ builder.Services.AddCors(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        var http = context.HttpContext;
+        http.RequestServices.GetRequiredService<ILogger<Program>>().LogWarning(
+            "Rate limit hit on {Method} {Path} by user {UserId} from {RemoteIp}",
+            http.Request.Method, http.Request.Path,
+            http.User.FindFirstValue(ClaimTypes.NameIdentifier), http.Connection.RemoteIpAddress);
+        return ValueTask.CompletedTask;
+    };
     options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions
@@ -525,15 +550,16 @@ if (adminEmails.Length > 0)
         await roleManager.CreateAsync(new IdentityRole(AppRoles.Admin));
     }
 
-    foreach (var email in adminEmails)
+    for (var index = 0; index < adminEmails.Length; index++)
     {
-        var adminUser = await userManager.FindByEmailAsync(email);
+        var adminUser = await userManager.FindByEmailAsync(adminEmails[index]);
         if (adminUser is null)
         {
             // Expected the first time: the address is listed before that person registers.
+            // Logged by position rather than address to keep email addresses out of the logs.
             seedLogger.LogWarning(
-                "Admin:Emails lists {Email}, but no account exists for it yet. Register it, then restart.",
-                email);
+                "Admin:Emails:{Index} has no account yet. Register it, then restart.",
+                index);
             continue;
         }
 
@@ -582,7 +608,7 @@ if (app.Environment.IsDevelopment())
         var created = await userManager.CreateAsync(testUser);
         if (created.Succeeded)
         {
-            seedLogger.LogInformation("Seeded development account {Email} (password: test).", testEmail);
+            seedLogger.LogInformation("Seeded the development account.");
         }
         else
         {
@@ -636,6 +662,20 @@ app.Use(async (context, next) =>
     context.Response.Headers["X-Frame-Options"] = "DENY";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
+
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        // Responses carry per-user data; shared caches and the browser cache must not keep them.
+        context.Response.Headers.CacheControl = "no-store";
+    }
+
+    // The API never serves HTML outside the Development-only Swagger UI, so nothing it returns
+    // should be able to run script or be framed, even a mislabeled file.
+    if (!app.Environment.IsDevelopment())
+    {
+        context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+    }
+
     await next();
 });
 
@@ -697,6 +737,9 @@ app.Use(async (context, next) =>
         }
         catch (AntiforgeryValidationException)
         {
+            context.RequestServices.GetRequiredService<ILogger<Program>>().LogWarning(
+                "CSRF validation failed on {Method} {Path} from {RemoteIp}",
+                context.Request.Method, context.Request.Path, context.Connection.RemoteIpAddress);
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsync("CSRF token validation failed.");
             return;
@@ -718,6 +761,26 @@ app.Use(async (context, next) =>
     });
 
     await next();
+});
+
+// Records every denied request in one place, including the Forbid() calls in controllers.
+// Sits after the CSRF middleware (which logs its own rejections) and before authentication,
+// so by the time the response comes back here context.User is already populated.
+app.Use(async (context, next) =>
+{
+    await next();
+
+    var status = context.Response.StatusCode;
+    if (status is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
+    {
+        // 401 is routine (an expired access token before the client refreshes it); 403 means a
+        // signed-in user reached for something that isn't theirs.
+        var level = status == StatusCodes.Status403Forbidden ? LogLevel.Warning : LogLevel.Information;
+        context.RequestServices.GetRequiredService<ILogger<Program>>().Log(level,
+            "Access denied ({StatusCode}) on {Method} {Path} for user {UserId} from {RemoteIp}",
+            status, context.Request.Method, context.Request.Path,
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.Connection.RemoteIpAddress);
+    }
 });
 
 app.UseAuthentication();

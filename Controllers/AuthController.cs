@@ -63,8 +63,9 @@ public class AuthController : ControllerBase
         var result = await _userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
-            _logger.LogInformation("Registration failed for {Email}: {Errors}",
-                request.Email, string.Join("; ", result.Errors.Select(e => e.Description)));
+            // Error codes only: Identity's descriptions (e.g. DuplicateEmail) repeat the address.
+            _logger.LogInformation("Registration failed from {RemoteIp}: {ErrorCodes}",
+                HttpContext.Connection.RemoteIpAddress, string.Join(", ", result.Errors.Select(e => e.Code)));
 
             // Identity's DuplicateEmail/DuplicateUserName errors say outright that an address
             // is already registered, which lets anyone test a list of addresses against the

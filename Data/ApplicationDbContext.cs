@@ -1,4 +1,5 @@
 using daamtavre.api.Models;
+using daamtavre.api.Models.Enums;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -133,6 +134,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<CollaborationRequest>()
             .HasIndex(c => new { c.RequesterId, c.Status });
+
+        // The controllers check for duplicates before inserting, but two concurrent requests can
+        // both pass that check. These unique indexes are what actually guarantee it.
+        builder.Entity<CollaborationRequest>()
+            .HasIndex(c => new { c.ProjectId, c.RequesterId })
+            .IsUnique()
+            .HasFilter($"[Status] = {(int)CollaborationStatus.Pending}");
+
+        builder.Entity<ProjectVersion>()
+            .HasIndex(v => new { v.ProjectId, v.VersionNumber })
+            .IsUnique();
+
+        builder.Entity<ContentReport>()
+            .HasIndex(r => new { r.ReporterId, r.TargetType, r.TargetId })
+            .IsUnique()
+            .HasFilter($"[Status] = {(int)ReportStatus.Pending}");
 
         // CommunityController.GetTrending runs correlated COUNT subqueries against these three
         // tables filtered by the FK plus a CreatedAt >= cutoff predicate - a bare FK index

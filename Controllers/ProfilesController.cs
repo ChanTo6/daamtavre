@@ -14,10 +14,12 @@ namespace daamtavre.api.Controllers;
 public class ProfilesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly ILogger<ProfilesController> _logger;
 
-    public ProfilesController(ApplicationDbContext context)
+    public ProfilesController(ApplicationDbContext context, ILogger<ProfilesController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -44,6 +46,9 @@ public class ProfilesController : ControllerBase
         user.DisplayName = request.DisplayName;
         user.Bio = request.Bio;
         await _context.SaveChangesAsync();
+
+        // The new values are left out on purpose: the log only needs to show that it changed.
+        _logger.LogInformation("Profile updated by {UserId}", user.Id);
 
         return NoContent();
     }

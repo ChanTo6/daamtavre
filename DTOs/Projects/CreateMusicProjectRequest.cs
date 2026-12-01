@@ -14,7 +14,7 @@ public class CreateMusicProjectRequest
     [MaxLength(50)]
     public string? Genre { get; set; }
 
-    [Required]
+    [Required, EnumDataType(typeof(ProjectType))]
     public ProjectType ProjectType { get; set; }
 
     public bool IsOpenForRemix { get; set; }

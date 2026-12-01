@@ -85,6 +85,26 @@ public class RefreshTokenService : IRefreshTokenService
             return null;
         }
 
+        // The checks above read and then write, so two requests racing with the same token
+        // could both pass them and both get a session. Claiming the row with a conditional
+        // UPDATE lets exactly one win; the loser is treated as reuse. The in-memory test
+        // provider can't run ExecuteUpdate, which is why this is limited to relational databases.
+        if (_context.Database.IsRelational())
+        {
+            var claimed = await _context.RefreshTokens
+                .Where(t => t.Id == stored.Id && t.RevokedAt == null && t.ReplacedByTokenId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+
+            if (claimed == 0)
+            {
+                _logger.LogWarning(
+                    "Concurrent refresh token reuse detected for user {UserId}; revoking every active token for that account.",
+                    stored.UserId);
+                await RevokeAllForUserAsync(stored.UserId);
+                return null;
+            }
+        }
+
         var replacement = new RefreshToken
         {
             UserId = stored.UserId,
