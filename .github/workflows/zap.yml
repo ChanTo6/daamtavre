@@ -1,0 +1,82 @@
+name: ZAP security scan
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  api-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      db:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Throwaway container that exists only for this job.
+          MSSQL_SA_PASSWORD: Zap_Scan_0nly_Pass
+        ports:
+          - 1433:1433
+        # The API exits at startup if the database isn't reachable yet.
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Zap_Scan_0nly_Pass -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+          --health-start-period 30s
+
+    env:
+      # Development is the only environment that serves the OpenAPI document ZAP scans from.
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://localhost:5031
+      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=daamtavre;User Id=sa;Password=Zap_Scan_0nly_Pass;TrustServerCertificate=True;Encrypt=True"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Start the API
+        run: |
+          export Jwt__Key="$(openssl rand -base64 48)"
+          dotnet run --project daamtavre.api.csproj --no-launch-profile > api.log 2>&1 &
+
+      - name: Wait for the API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://localhost:5031/swagger/v1/swagger.json > /dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          cat api.log
+          exit 1
+
+      - name: Run the ZAP API scan
+        run: |
+          mkdir -p zap-output
+          # The ZAP image runs as its own user, which must be able to write the report here.
+          chmod 777 zap-output
+          docker run --rm --network host \
+            -v "$PWD/zap-output:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+              -t http://localhost:5031/swagger/v1/swagger.json \
+              -f openapi \
+              -I \
+              -r zap-report.html \
+              -J zap-report.json
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: |
+            zap-output/
+            api.log
+          if-no-files-found: warn
