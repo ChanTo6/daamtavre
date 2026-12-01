@@ -77,7 +77,7 @@ jobs:
 
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-report
           # Artifact paths resolve from the repository root, not the run working-directory.
