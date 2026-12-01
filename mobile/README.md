@@ -1,8 +1,8 @@
 # daamtavre-mobile
 
 Expo (React Native) client for daamtavre — one codebase running on **Android, iOS and web**,
-talking to `daamtavre-api`. This is the primary client for all three platforms; the older
-`daamtavre-front` (Angular) is kept only as an archived reference for the browser
+talking to the API in `../back`. This is the primary client for all three platforms; the
+Angular app in `../web` is kept only as an archived reference for the browser
 HttpOnly-cookie auth flow and is no longer maintained.
 
 ## Configuration

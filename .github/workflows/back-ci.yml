@@ -1,10 +1,16 @@
-name: CI
+name: Back CI
 
 on:
   push:
     branches: [main]
+    paths: ["back/**", ".github/workflows/back-ci.yml"]
   pull_request:
     branches: [main]
+    paths: ["back/**", ".github/workflows/back-ci.yml"]
+
+defaults:
+  run:
+    working-directory: back
 
 jobs:
   build-and-test:

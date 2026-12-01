@@ -101,13 +101,13 @@ services:
     networks:
       - daamtavre
 
-  # Builds the Expo static web export (../daamtavre-mobile) and copies it into the web-dist
+  # Builds the Expo static web export (../mobile) and copies it into the web-dist
   # volume, then exits. Not a long-running server - caddy serves the files it leaves behind.
   # Re-run with `docker compose up -d --build web-build && docker compose restart caddy`
   # whenever the mobile app's web build should be refreshed.
   web-build:
     build:
-      context: ../daamtavre-mobile
+      context: ../mobile
       dockerfile: Dockerfile
       args:
         EXPO_PUBLIC_API_BASE: https://${DOMAIN}

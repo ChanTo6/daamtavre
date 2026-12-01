@@ -32,12 +32,12 @@ address rather than your domain. Switch providers if either becomes a problem.
 
 ## Steps
 
-1. Copy this repo to the server (git clone or an rsync of the folder).
+1. Clone the whole daamtavre repository to the server and run every command below from its
+   `back/` folder. The web build is made from `../mobile`, so the other folders have to be there
+   too.
 
-2. Copy `../daamtavre-mobile` and `../daamtavre-site` next to this repo on the server (the web
-   build and privacy/terms pages are built from there — see step 3 below and that repo's own
-   notes). Same for `../daamtavre-front`, if you still want it; the mobile repo's Expo web
-   export is what this stack actually serves.
+2. Publish the privacy/terms pages (the separate daamtavre-site repository) and note the URL
+   for step 3.
 
 3. Create the secrets file:
    ```bash
@@ -90,14 +90,11 @@ someone to be able to action content reports, so don't skip this.
 
 ```bash
 git pull
-# also update the sibling repos this stack builds from, if they changed:
-git -C ../daamtavre-mobile pull
-git -C ../daamtavre-site pull
 docker compose up -d --build
 ```
 Migrations apply automatically on startup (`RunMigrationsOnStartup=true`). Because it's a
 single instance there's no migration race to worry about. `--build` reruns `web-build` too, so
-a `daamtavre-mobile` change reaches the live site on the same command — no separate step.
+a change in `../mobile` reaches the live site on the same command — no separate step.
 
 ## Backups (👤 important — do this)
 

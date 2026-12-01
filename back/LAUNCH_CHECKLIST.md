@@ -20,7 +20,7 @@ paid accounts, and Play paperwork.
 
 ### Play Console & policy
 - [ ] 👤🔴 **Play Console account** ($25 one-time).
-- [ ] 👤🔴 **Privacy policy** published at a public URL (must cover: email, display name, uploaded audio/documents). Draft pages are in `../daamtavre-site`: fill in its placeholders, then publish on GitHub Pages.
+- [ ] 👤🔴 **Privacy policy** published at a public URL (must cover: email, display name, uploaded audio/documents). Draft pages are in the separate daamtavre-site repository: fill in its placeholders, then publish on GitHub Pages.
 - [ ] 👤🔴 **Data safety form** in Play Console (same data as above).
 - [ ] 👤🔴 **Content rating** questionnaire.
 - [ ] 👤🔴 **Store listing** — screenshots, description, feature graphic.
@@ -38,8 +38,8 @@ paid accounts, and Play paperwork.
 - [ ] 👤🔴 **iPad screenshots** too, while `supportsTablet` is `true` in `app.json`.
 
 ### Web
-- [x] ✅🔴 **Static web build** — `npm run build:web` in `daamtavre-mobile` exports successfully once `EXPO_PUBLIC_API_BASE` is set.
-- [x] ✅🔴 **Host the web build.** `docker-compose.yml`'s `web-build` service builds `daamtavre-mobile`'s Expo web export and a `caddy` site block (`$WEB_DOMAIN`) serves it, with rewrites for the two dynamic routes (`/project/[id]...`, `/profile/[userId]`) so opening them directly no longer 404s. `docker compose up -d --build` rebuilds it along with everything else.
+- [x] ✅🔴 **Static web build** — `npm run build:web` in `../mobile` exports successfully once `EXPO_PUBLIC_API_BASE` is set.
+- [x] ✅🔴 **Host the web build.** `docker-compose.yml`'s `web-build` service builds `../mobile`'s Expo web export and a `caddy` site block (`$WEB_DOMAIN`) serves it, with rewrites for the two dynamic routes (`/project/[id]...`, `/profile/[userId]`) so opening them directly no longer 404s. `docker compose up -d --build` rebuilds it along with everything else.
 - [ ] 👤🔴 **Pick the web address** (`app.daamtavre.ge` is the existing default in `.env.example`/`WEB_ORIGIN`/`PASSWORD_RESET_URL` — change all three together if you pick something else) and point its DNS at the server alongside the API's domain.
 
 ---

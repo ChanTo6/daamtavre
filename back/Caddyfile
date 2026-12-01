@@ -20,7 +20,7 @@
 	# transparently, so no extra config is needed here.
 }
 
-# The Expo static web export (see ../daamtavre-mobile/Dockerfile and the web-build service in
+# The Expo static web export (see ../mobile/Dockerfile and the web-build service in
 # docker-compose.yml), served from a different domain than the API so WEB_ORIGIN/CORS and the
 # password-reset link have somewhere real to point.
 {$WEB_DOMAIN} {

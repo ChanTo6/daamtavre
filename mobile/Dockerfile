@@ -1,6 +1,6 @@
 # Builds the static web export of the app. Mobile builds go through EAS (see eas.json), not
-# this file — this is only for the browser build that daamtavre-api's compose stack serves
-# (see that repo's DEPLOY.md and Caddyfile).
+# this file — this is only for the browser build that the compose stack in ../back serves
+# (see ../back/DEPLOY.md and ../back/Caddyfile).
 FROM node:22-alpine AS build
 WORKDIR /app
 
@@ -21,7 +21,7 @@ ENV EXPO_PUBLIC_API_BASE=$EXPO_PUBLIC_API_BASE \
 
 RUN npx expo export --platform web
 
-# This stage never runs as a long-lived server: the caller (daamtavre-api's compose stack,
+# This stage never runs as a long-lived server: the caller (the compose stack in ../back,
 # service `web-build`) just copies /web-dist out to a shared volume, so one edge Caddy
 # container ends up serving the static files behind the same ports as the API.
 FROM alpine:3.20
