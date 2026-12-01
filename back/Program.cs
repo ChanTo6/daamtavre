@@ -165,7 +165,7 @@ builder.Services
             // A JWT is self-contained, so deleting an account or resetting a compromised
             // password would otherwise leave every already-issued token working until it
             // expired. This is the one check that makes "sign out everywhere" immediate.
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
                 var issuedAtClaim = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Iat);
@@ -175,21 +175,36 @@ builder.Services
                     // A token without the claims this depends on can't be checked, so it
                     // isn't trusted.
                     context.Fail("Token is missing the claims required for revocation checks.");
-                    return Task.CompletedTask;
+                    return;
                 }
 
-                var revocations = context.HttpContext.RequestServices
-                    .GetRequiredService<ITokenRevocationService>();
+                var services = context.HttpContext.RequestServices;
+                var logger = services.GetRequiredService<ILogger<Program>>();
 
-                if (revocations.IsRevoked(userId, DateTimeOffset.FromUnixTimeSeconds(issuedAtUnix).UtcDateTime))
+                if (services.GetRequiredService<ITokenRevocationService>()
+                    .IsRevoked(userId, DateTimeOffset.FromUnixTimeSeconds(issuedAtUnix).UtcDateTime))
                 {
-                    context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>().LogWarning(
+                    logger.LogWarning(
                         "Revoked access token presented for user {UserId} from {RemoteIp} on {Path}",
                         userId, context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Request.Path);
                     context.Fail("This session has been revoked.");
+                    return;
                 }
 
-                return Task.CompletedTask;
+                // Moderator rights are re-checked against the database instead of trusting the
+                // role baked into the token, so removing someone from the Admin role takes
+                // effect immediately rather than when their token expires. Only admin tokens
+                // pay for this lookup. The client refreshes and gets a token without the role.
+                if (context.Principal!.IsInRole(AppRoles.Admin))
+                {
+                    var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+                    var user = await userManager.FindByIdAsync(userId);
+                    if (user is null || user.IsDeleted || !await userManager.IsInRoleAsync(user, AppRoles.Admin))
+                    {
+                        logger.LogWarning("Token for user {UserId} claims the Admin role the user no longer has", userId);
+                        context.Fail("The Admin role on this token is no longer valid.");
+                    }
+                }
             }
         };
     });

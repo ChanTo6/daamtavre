@@ -43,7 +43,8 @@ address rather than your domain. Switch providers if either becomes a problem.
    ```bash
    cp .env.example .env
    ```
-   Then edit `.env` and fill in every value — both domains, a strong SQL `sa` password, a 32+
+   Then edit `.env` and fill in every value — both domains, a strong SQL `sa` password and a
+   different `APP_DB_PASSWORD` (the API connects with that restricted login, never `sa`), a 32+
    character `JWT_KEY` (`openssl rand -base64 48`), your SMTP credentials, the moderator
    email, and `PRIVACY_POLICY_URL` once `daamtavre-site` is published. The lines marked
    `👤 YOU` are the ones only you can supply.

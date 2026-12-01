@@ -26,7 +26,22 @@
 {$WEB_DOMAIN} {
 	root * /srv/web
 	encode gzip
-	header -Server
+
+	# The web build keeps its sign-in token in localStorage, so the CSP is the main thing
+	# standing between an injected script and that token: scripts may only come from this
+	# origin. The one inline script expo-router emits (globalThis.__EXPO_ROUTER_HYDRATE__=true;)
+	# is allowed by hash; if an Expo upgrade changes it, the browser blocks it and pages render
+	# client-side instead of hydrating, so recompute the hash then. Inline styles stay allowed
+	# because react-native-web generates them.
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), camera=(), microphone=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://{$DOMAIN} wss://{$DOMAIN} https://*.ingest.sentry.io https://*.ingest.de.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
 
 	# expo-router's static export writes one literal file per dynamic route (e.g.
 	# project/[id].html, profile/[userId].html) — a request for the real id isn't a file on

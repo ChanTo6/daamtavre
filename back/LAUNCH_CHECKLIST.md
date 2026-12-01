@@ -46,7 +46,11 @@ paid accounts, and Play paperwork.
 
 ## 🟠 High — do before real users
 
-- [x] ✅🟠 **Run `dotnet test`** — 40/40 passing on 2026-12-01. The integration tests use EF Core's in-memory provider, so they don't exercise SQL Server behaviour such as the unique indexes.
+- [x] ✅🟠 **Run `dotnet test`** — 42/42 passing on 2026-12-01. The integration tests use EF Core's in-memory provider, so they don't exercise SQL Server behaviour such as the unique indexes.
+- [ ] 👤🟠 **Run the stack once against a real SQL Server** (`docker compose up` locally or on the server) before real users: the latest migration's unique indexes, the `db-init` login and the API's startup have only been checked in tests and by reading, not on SQL Server.
+- [x] ✅🟠 **API uses a restricted database login** (`daamtavre_app`, db_owner of its own database only), created by the `db-init` service; `sa` stays out of the API.
+- [x] ✅🟠 **Container log rotation** — every service caps its logs at 5 × 10 MB.
+- [x] ✅🟠 **Admin role re-checked against the database** on every admin request, so removing the role takes effect immediately.
 - [x] ✅🟠 **Crash reporting** wired into the app (Sentry) — set `EXPO_PUBLIC_SENTRY_DSN` to switch it on.
 - [ ] 👤🟠 **Create a Sentry project** and paste the DSN (mobile `eas.json` + API `SENTRY_DSN`).
 - [ ] 👤🟠 **App Links verification** so the reset link opens in the app: replace `REPLACE_WITH_YOUR_DOMAIN` in `app.json` (2 places) and host `/.well-known/assetlinks.json` (Android) + `apple-app-site-association` (iOS). Until then the link safely falls back to the browser.
@@ -60,7 +64,7 @@ paid accounts, and Play paperwork.
 - [ ] 🤖🟡 **Email confirmation on registration** — *recommended to defer until after launch.* Not a Play blocker. Moderation + rate limiting already cover the main abuse vectors, and it only adds real value once enforced — which adds signup friction and another deep-link flow. Better decided once SMTP is proven live and you can see real signup patterns. Say the word and it's a small change to add then.
 - [x] ✅🟡 **Dependency audit** — re-run 2026-12-01. API: `System.Security.Cryptography.Pkcs` 9.0.4 (pulled in by Microsoft.Data.SqlClient) had a high-severity advisory; pinned to 10.0.15, and `dotnet list package --vulnerable` is now clean. Mobile: `npm audit` findings are all Expo build tooling (not shipped in the app, not exploitable by users); `expo install --check` reports deps up to date. Re-check after each Expo SDK bump.
 - [ ] 👤🟡 **Scaling prep** — only when you outgrow one server: move uploads to object storage (S3/Blob) and token-revocation/rate-limit state to Redis. Single instance is fine for launch.
-- [ ] 🟡 web build token is in `localStorage` (XSS-readable). Accepted trade-off for the shared-codebase web target; the API's HttpOnly-cookie flow is still there if the browser build ever needs hardening.
+- [ ] 🟡 web build token is in `localStorage` (XSS-readable). Accepted trade-off for the shared-codebase web target, now backed by a strict Content-Security-Policy on the web domain (scripts only from that origin; see `Caddyfile`). The API's HttpOnly-cookie flow is still there if the browser build ever needs more hardening.
 
 ---
 
