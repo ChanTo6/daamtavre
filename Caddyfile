@@ -19,3 +19,36 @@
 	# SignalR (the upload-status hub) uses WebSockets; Caddy's reverse_proxy upgrades them
 	# transparently, so no extra config is needed here.
 }
+
+# The Expo static web export (see ../daamtavre-mobile/Dockerfile and the web-build service in
+# docker-compose.yml), served from a different domain than the API so WEB_ORIGIN/CORS and the
+# password-reset link have somewhere real to point.
+{$WEB_DOMAIN} {
+	root * /srv/web
+	encode gzip
+	header -Server
+
+	# expo-router's static export writes one literal file per dynamic route (e.g.
+	# project/[id].html, profile/[userId].html) — a request for the real id isn't a file on
+	# disk, so it needs rewriting to that literal name before file_server runs. The `not path`
+	# guards keep the sibling static routes (project/create, profile/edit) matching themselves.
+	@projectDetail {
+		path_regexp ^/project/[^/]+$
+		not path /project/create
+	}
+	rewrite @projectDetail /project/[id].html
+
+	@projectSub {
+		path_regexp projectSub ^/project/([^/]+)/(edit|fork|requests)$
+	}
+	rewrite @projectSub /project/[id]/{re.projectSub.2}.html
+
+	@profileDetail {
+		path_regexp ^/profile/[^/]+$
+		not path /profile/edit
+	}
+	rewrite @profileDetail /profile/[userId].html
+
+	try_files {path} {path}.html {path}/index.html /+not-found.html
+	file_server
+}

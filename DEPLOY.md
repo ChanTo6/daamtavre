@@ -13,43 +13,68 @@ would misbehave until uploads move to object storage and that state moves to a s
 
 1. **A server** — a small VPS is enough to start (2 vCPU / 4 GB RAM comfortably runs SQL
    Server Express + ClamAV + the API). Docker and the Compose plugin installed.
-2. **A domain** — e.g. `api.daamtavre.ge`, with its DNS **A record pointing at the server's
-   IP**. Ports **80 and 443** open to the internet (Caddy needs them for TLS).
-3. **An SMTP provider** — SendGrid, Mailgun, Amazon SES, Postmark… for password-reset email.
+2. **Two domains** (or two subdomains of one) — e.g. `api.daamtavre.ge` for the API and
+   `app.daamtavre.ge` for the web app — each with its DNS **A record pointing at the server's
+   IP**. Ports **80 and 443** open to the internet (Caddy needs them for TLS on both).
+3. **An SMTP provider** for password-reset email — Gmail is free and enough to launch with
+   (see below). SendGrid, Mailgun, Amazon SES and Postmark work too.
 4. *(optional)* **A Sentry project** for error reporting.
+
+### Gmail as the SMTP provider
+
+1. Turn on 2-Step Verification on the Google account you'll send from.
+2. Create an app password at <https://myaccount.google.com/apppasswords>.
+3. In `.env`, set `SMTP_USERNAME` and `SMTP_FROM` to that Gmail address and `SMTP_PASSWORD` to
+   the app password with its spaces removed. `.env.example` already has the host and port.
+
+Gmail limits how much one account can send per day, and reset emails come from the Gmail
+address rather than your domain. Switch providers if either becomes a problem.
 
 ## Steps
 
 1. Copy this repo to the server (git clone or an rsync of the folder).
 
-2. Create the secrets file:
+2. Copy `../daamtavre-mobile` and `../daamtavre-site` next to this repo on the server (the web
+   build and privacy/terms pages are built from there — see step 3 below and that repo's own
+   notes). Same for `../daamtavre-front`, if you still want it; the mobile repo's Expo web
+   export is what this stack actually serves.
+
+3. Create the secrets file:
    ```bash
    cp .env.example .env
    ```
-   Then edit `.env` and fill in every value — domain, a strong SQL `sa` password, a 32+
-   character `JWT_KEY` (`openssl rand -base64 48`), your SMTP credentials, and the moderator
-   email. The lines marked `👤 YOU` are the ones only you can supply.
+   Then edit `.env` and fill in every value — both domains, a strong SQL `sa` password, a 32+
+   character `JWT_KEY` (`openssl rand -base64 48`), your SMTP credentials, the moderator
+   email, and `PRIVACY_POLICY_URL` once `daamtavre-site` is published. The lines marked
+   `👤 YOU` are the ones only you can supply.
 
-3. Bring the stack up:
+4. Bring the stack up:
    ```bash
    docker compose up -d --build
    ```
    First boot takes a few minutes: SQL Server initializes, ClamAV downloads its signature
-   database (~200 MB), the API applies migrations, and Caddy requests a TLS certificate.
+   database (~200 MB), `web-build` exports the Expo web app and exits, the API applies
+   migrations, and Caddy requests TLS certificates for both domains.
 
-4. Watch it come up:
+5. Watch it come up:
    ```bash
    docker compose logs -f api
+   docker compose logs web-build
    ```
-   You're looking for `Now listening on…` and no startup exception. If the API exits at
-   startup, it will say exactly which required setting is missing — that's the fail-fast
-   guard, not a crash.
+   You're looking for `Now listening on…` and no startup exception from the API. `web-build`
+   should print `web build copied to /out` and exit 0 — if it exits non-zero, `docker compose
+   up -d --build web-build` again after fixing whatever `npx expo export` complained about. If
+   the API exits at startup, it will say exactly which required setting is missing — that's
+   the fail-fast guard, not a crash.
 
-5. Verify from your laptop:
+6. Verify from your laptop:
    ```bash
-   curl https://<your-domain>/health
+   curl https://<api-domain>/health
+   curl -I https://<web-domain>/
+   curl -I https://<web-domain>/project/some-id   # a dynamic route — should 200, not 404
    ```
-   A `200` with a healthy body means the API, database connection, and TLS are all working.
+   `200`s with healthy bodies/TLS on all three mean the API, database connection, the web
+   build, and the route rewrites are all working.
 
 ## The moderator account
 
@@ -65,10 +90,14 @@ someone to be able to action content reports, so don't skip this.
 
 ```bash
 git pull
+# also update the sibling repos this stack builds from, if they changed:
+git -C ../daamtavre-mobile pull
+git -C ../daamtavre-site pull
 docker compose up -d --build
 ```
 Migrations apply automatically on startup (`RunMigrationsOnStartup=true`). Because it's a
-single instance there's no migration race to worry about.
+single instance there's no migration race to worry about. `--build` reruns `web-build` too, so
+a `daamtavre-mobile` change reaches the live site on the same command — no separate step.
 
 ## Backups (👤 important — do this)
 

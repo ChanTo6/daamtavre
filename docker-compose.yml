@@ -101,22 +101,41 @@ services:
     networks:
       - daamtavre
 
+  # Builds the Expo static web export (../daamtavre-mobile) and copies it into the web-dist
+  # volume, then exits. Not a long-running server - caddy serves the files it leaves behind.
+  # Re-run with `docker compose up -d --build web-build && docker compose restart caddy`
+  # whenever the mobile app's web build should be refreshed.
+  web-build:
+    build:
+      context: ../daamtavre-mobile
+      dockerfile: Dockerfile
+      args:
+        EXPO_PUBLIC_API_BASE: https://${DOMAIN}
+        EXPO_PUBLIC_PRIVACY_POLICY_URL: ${PRIVACY_POLICY_URL}
+        EXPO_PUBLIC_SENTRY_DSN: ${SENTRY_DSN}
+    volumes:
+      - web-dist:/out
+
   caddy:
     image: caddy:2
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
+      web-build:
+        condition: service_completed_successfully
     ports:
       - "80:80"
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN}
+      WEB_DOMAIN: ${WEB_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # provisioned TLS certificates - keep this so restarts don't re-request them
       - caddy-config:/config
+      - web-dist:/srv/web:ro
     networks:
       - daamtavre
 
@@ -134,3 +153,4 @@ volumes:
   uploads:
   caddy-data:
   caddy-config:
+  web-dist:
