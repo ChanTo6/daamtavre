@@ -1,0 +1,22 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace daamtavre.api.Models;
+
+public class ApplicationUser : IdentityUser
+{
+    public string DisplayName { get; set; } = string.Empty;
+    public string? Bio { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Set when the user deletes their own account. The row survives because five
+    /// relationships (assets, comments, versions, ratings, collaboration requests) are
+    /// Restrict - and, more importantly, because hard-deleting it would take collaborators'
+    /// shared work with it. Everything identifying the person is erased instead; see
+    /// AccountController.DeleteMe.</summary>
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+
+    public ICollection<MusicProject> MusicProjects { get; set; } = new List<MusicProject>();
+    public ICollection<CollaborationRequest> CollaborationRequests { get; set; } = new List<CollaborationRequest>();
+    public ICollection<ProjectComment> Comments { get; set; } = new List<ProjectComment>();
+}

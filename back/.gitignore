@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# optional (if you don't want secrets pushed)
+appsettings.Development.json
+
+# Production deployment secrets — NEVER commit
+.env
+
+# Database backups (see backup.sh) — never commit user data
+backups/
+*.bak
