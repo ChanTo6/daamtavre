@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    # Expo pins exact versions per SDK, so routine bumps break the build. A limit of 0 keeps
+    # only security PRs (requires "Dependabot security updates" in the repo settings).
+    open-pull-requests-limit: 0
