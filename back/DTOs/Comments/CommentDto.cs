@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Comments;
+namespace daasrule.api.DTOs.Comments;
 
 public class CommentDto
 {

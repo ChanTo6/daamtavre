@@ -1,4 +1,4 @@
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>Development stand-in for SMTP: writes the message to the log so a password-reset
 /// link can be copied out of the console. Production refuses to start with this registered

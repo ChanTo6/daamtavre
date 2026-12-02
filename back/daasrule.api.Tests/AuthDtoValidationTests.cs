@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using daamtavre.api.DTOs.Auth;
+using daasrule.api.DTOs.Auth;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 public class AuthDtoValidationTests
 {

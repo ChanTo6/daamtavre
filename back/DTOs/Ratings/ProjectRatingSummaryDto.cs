@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Ratings;
+namespace daasrule.api.DTOs.Ratings;
 
 public class ProjectRatingSummaryDto
 {

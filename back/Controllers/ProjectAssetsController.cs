@@ -1,16 +1,16 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Projects;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
-using daamtavre.api.Services;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Projects;
+using daasrule.api.Extensions;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
+using daasrule.api.Services;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 // Split out of ProjectsController, which had grown into a god-class mixing project CRUD
 // with asset upload/download concerns. Routes are unchanged ("api/projects/{id}/assets...")

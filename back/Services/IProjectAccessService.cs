@@ -1,6 +1,6 @@
-using daamtavre.api.Models;
+using daasrule.api.Models;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public interface IProjectAccessService
 {

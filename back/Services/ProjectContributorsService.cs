@@ -1,10 +1,10 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Contributors;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Contributors;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public class ProjectContributorsService : IProjectContributorsService
 {

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>Used when Smtp:Host is configured. Production refuses to start without it (see
 /// Program.cs) - password reset that silently sends nothing is worse than no reset at all,
@@ -25,7 +25,7 @@ public class SmtpEmailSender : IEmailSender
     {
         var host = _configuration["Smtp:Host"]!;
         var port = int.TryParse(_configuration["Smtp:Port"], out var parsed) ? parsed : 587;
-        var from = _configuration["Smtp:From"] ?? "no-reply@daamtavre.local";
+        var from = _configuration["Smtp:From"] ?? "no-reply@daasrule.local";
 
         using var client = new SmtpClient(host, port)
         {

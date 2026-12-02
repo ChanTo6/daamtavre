@@ -1,12 +1,12 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Common;
-using daamtavre.api.DTOs.Projects;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Common;
+using daasrule.api.DTOs.Projects;
+using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 [ApiController]
 [Route("api/open-projects")]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Backs up the daamtavre database from the running Compose stack to ./backups on the host.
+# Backs up the daasrule database from the running Compose stack to ./backups on the host.
 # The database is the one irreplaceable thing here, so run this on a schedule and copy the
 # result off the server (see the cron example at the bottom).
 #
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-DB_NAME="daamtavre"
+DB_NAME="daasrule"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BAK_IN_CONTAINER="/var/opt/mssql/backup/${DB_NAME}-${STAMP}.bak"
 HOST_DIR="./backups"
@@ -44,7 +44,7 @@ echo "         that only lives on the same machine as the database doesn't survi
 
 # ---------------------------------------------------------------------------
 # Schedule it (run `crontab -e` on the server), e.g. nightly at 03:00:
-#   0 3 * * * /path/to/daamtavre-api/backup.sh >> /var/log/daamtavre-backup.log 2>&1
+#   0 3 * * * /path/to/daasrule-api/backup.sh >> /var/log/daasrule-backup.log 2>&1
 #
 # And test a restore at least once - an untested backup is not a backup.
 # ---------------------------------------------------------------------------

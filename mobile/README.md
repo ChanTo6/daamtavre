@@ -1,6 +1,6 @@
-# daamtavre-mobile
+# daasrule-mobile
 
-Expo (React Native) client for daamtavre — one codebase running on **Android, iOS and web**,
+Expo (React Native) client for daasrule — one codebase running on **Android, iOS and web**,
 talking to the API in `../back`. This is the primary client for all three platforms; the
 Angular app in `../web` is kept only as an archived reference for the browser
 HttpOnly-cookie auth flow and is no longer maintained.
@@ -9,7 +9,7 @@ HttpOnly-cookie auth flow and is no longer maintained.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `EXPO_PUBLIC_API_BASE` | Release builds | Origin of the API, no trailing slash and no `/api` suffix (e.g. `https://api.daamtavre.ge`). Inlined into the bundle at build time, so it must be reachable **from the device**. |
+| `EXPO_PUBLIC_API_BASE` | Release builds | Origin of the API, no trailing slash and no `/api` suffix (e.g. `https://api.daasrule.ge`). Inlined into the bundle at build time, so it must be reachable **from the device**. |
 
 In **development you don't set this at all**: the app derives the API host from Expo's own
 Metro host (`src/api/config.ts`) and swaps in the API port, so it follows your Wi-Fi IP
@@ -107,7 +107,7 @@ src/
 
 ## Relationship to the Angular app
 
-Feature parity is deliberate: everything `daamtavre-front` does, this does. Navigation is
+Feature parity is deliberate: everything `daasrule-front` does, this does. Navigation is
 the one place they differ — the web nav has nine links and a persistent search box, which
 doesn't fit a phone. So search and collaboration are pushed behind header actions in the
 tab bar, and the web app's separate `/dashboard` and `/projects` screens are merged into
@@ -131,7 +131,7 @@ and paperwork:
 3. **Configure SMTP** on the API (`Smtp__Host` and friends). Production refuses to start
    without it, since password reset would otherwise promise an email it never sends.
 4. **Set `PasswordReset__UrlTemplate`** on the API to an **https** URL on your domain, e.g.
-   `https://daamtavre.ge/reset-password?token={token}&email={email}` — that's the route the
+   `https://daasrule.ge/reset-password?token={token}&email={email}` — that's the route the
    web build serves. The API rejects anything that isn't https — a custom scheme could be
    claimed by a malicious app and used to harvest reset tokens.
 5. **Set up App Links / Universal Links** so that reset URL opens in the app rather than the

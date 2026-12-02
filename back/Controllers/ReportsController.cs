@@ -1,14 +1,14 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Moderation;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
-using daamtavre.api.Services;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Moderation;
+using daasrule.api.Extensions;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 /// <summary>Reporting and blocking - the two user-facing halves of Google Play's and the
 /// App Store's user-generated-content requirements. The operator half is AdminController.</summary>

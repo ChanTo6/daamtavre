@@ -14,7 +14,7 @@ import { darkPalette, lightPalette, type Palette } from './theme';
 export type ThemeName = 'dark' | 'light';
 
 /** Same storage key the web app uses, for symmetry - the two never share a store. */
-const THEME_KEY = 'daamtavre_theme';
+const THEME_KEY = 'daasrule_theme';
 
 interface ThemeState {
   theme: ThemeName;

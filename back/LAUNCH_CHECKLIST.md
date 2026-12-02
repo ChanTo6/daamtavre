@@ -1,4 +1,4 @@
-# Launch checklist — daamtavre on Android, iOS and web
+# Launch checklist — daasrule on Android, iOS and web
 
 Legend: ✅ done · 🤖 code/config I can do · 👤 needs you (accounts, money, servers, decisions)
 Importance: 🔴 blocker · 🟠 high · 🟡 medium · 🟢 nice-to-have
@@ -20,7 +20,7 @@ paid accounts, and Play paperwork.
 
 ### Play Console & policy
 - [ ] 👤🔴 **Play Console account** ($25 one-time).
-- [ ] 👤🔴 **Privacy policy** published at a public URL (must cover: email, display name, uploaded audio/documents). Draft pages are in the separate daamtavre-site repository: fill in its placeholders, then publish on GitHub Pages.
+- [ ] 👤🔴 **Privacy policy** published at a public URL (must cover: email, display name, uploaded audio/documents). Draft pages are in the separate daasrule-site repository: fill in its placeholders, then publish on GitHub Pages.
 - [ ] 👤🔴 **Data safety form** in Play Console (same data as above).
 - [ ] 👤🔴 **Content rating** questionnaire.
 - [ ] 👤🔴 **Store listing** — screenshots, description, feature graphic.
@@ -40,7 +40,7 @@ paid accounts, and Play paperwork.
 ### Web
 - [x] ✅🔴 **Static web build** — `npm run build:web` in `../mobile` exports successfully once `EXPO_PUBLIC_API_BASE` is set.
 - [x] ✅🔴 **Host the web build.** `docker-compose.yml`'s `web-build` service builds `../mobile`'s Expo web export and a `caddy` site block (`$WEB_DOMAIN`) serves it, with rewrites for the two dynamic routes (`/project/[id]...`, `/profile/[userId]`) so opening them directly no longer 404s. `docker compose up -d --build` rebuilds it along with everything else.
-- [ ] 👤🔴 **Pick the web address** (`app.daamtavre.ge` is the existing default in `.env.example`/`WEB_ORIGIN`/`PASSWORD_RESET_URL` — change all three together if you pick something else) and point its DNS at the server alongside the API's domain.
+- [ ] 👤🔴 **Pick the web address** (`app.daasrule.ge` is the existing default in `.env.example`/`WEB_ORIGIN`/`PASSWORD_RESET_URL` — change all three together if you pick something else) and point its DNS at the server alongside the API's domain.
 
 ---
 
@@ -48,8 +48,8 @@ paid accounts, and Play paperwork.
 
 - [x] ✅🟠 **Run `dotnet test`** — 42/42 passing on 2026-12-01. The integration tests use EF Core's in-memory provider, so they don't exercise SQL Server behaviour such as the unique indexes.
 - [x] ✅🟠 **API against a real SQL Server** — 2026-12-02 on a throwaway SQL Server 2025 LocalDB instance: `db-init.sql` (run twice), all migrations, startup, and an HTTP smoke test (concurrent duplicate requests, reports and versions each produced one success and one 4xx). It found and fixed a query that made version creation fail on every real SQL Server.
-- [ ] 👤🟠 **Run the full Compose stack once** (`docker compose up` on the server): Caddy, ClamAV, the web build, and the API connecting as `daamtavre_app` over SQL authentication haven't been run together yet.
-- [x] ✅🟠 **API uses a restricted database login** (`daamtavre_app`, db_owner of its own database only), created by the `db-init` service; `sa` stays out of the API.
+- [ ] 👤🟠 **Run the full Compose stack once** (`docker compose up` on the server): Caddy, ClamAV, the web build, and the API connecting as `daasrule_app` over SQL authentication haven't been run together yet.
+- [x] ✅🟠 **API uses a restricted database login** (`daasrule_app`, db_owner of its own database only), created by the `db-init` service; `sa` stays out of the API.
 - [x] ✅🟠 **Container log rotation** — every service caps its logs at 5 × 10 MB.
 - [x] ✅🟠 **Admin role re-checked against the database** on every admin request, so removing the role takes effect immediately.
 - [x] ✅🟠 **Crash reporting** wired into the app (Sentry) — set `EXPO_PUBLIC_SENTRY_DSN` to switch it on.

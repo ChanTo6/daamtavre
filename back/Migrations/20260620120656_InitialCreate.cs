@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace daamtavre.api.Migrations
+namespace daasrule.api.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

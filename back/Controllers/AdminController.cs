@@ -1,15 +1,15 @@
-using daamtavre.api.Constants;
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Common;
-using daamtavre.api.DTOs.Moderation;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models.Enums;
-using daamtavre.api.Services;
+using daasrule.api.Constants;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Common;
+using daasrule.api.DTOs.Moderation;
+using daasrule.api.Extensions;
+using daasrule.api.Models.Enums;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 /// <summary>
 /// The operator side of moderation. Play doesn't just require a report button - it requires

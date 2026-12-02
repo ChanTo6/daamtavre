@@ -2,13 +2,13 @@ using System.Net;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using daamtavre.api.Configuration;
-using daamtavre.api.Constants;
-using daamtavre.api.Data;
-using daamtavre.api.Hangfire;
-using daamtavre.api.Hubs;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Configuration;
+using daasrule.api.Constants;
+using daasrule.api.Data;
+using daasrule.api.Hangfire;
+using daasrule.api.Hubs;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
@@ -70,7 +70,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     if (builder.Environment.IsEnvironment("Testing"))
     {
-        options.UseInMemoryDatabase("daamtavre-tests");
+        options.UseInMemoryDatabase("daasrule-tests");
     }
     else
     {
@@ -220,7 +220,7 @@ var cookieSettings = builder.Configuration.GetSection(CookieSettings.SectionName
 if (cookieSettings.Domain?.StartsWith("REPLACE_", StringComparison.OrdinalIgnoreCase) == true)
 {
     throw new InvalidOperationException(
-        "Cookies:Domain is still set to its placeholder value. Set it to the shared parent domain (e.g. \"daamtavre.com\") if the frontend and API are on different subdomains, or remove the setting entirely for a same-origin deployment.");
+        "Cookies:Domain is still set to its placeholder value. Set it to the shared parent domain (e.g. \"daasrule.com\") if the frontend and API are on different subdomains, or remove the setting entirely for a same-origin deployment.");
 }
 
 builder.Services.AddAntiforgery(options =>

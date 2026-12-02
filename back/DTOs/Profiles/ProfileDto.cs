@@ -1,6 +1,6 @@
-using daamtavre.api.DTOs.Projects;
+using daasrule.api.DTOs.Projects;
 
-namespace daamtavre.api.DTOs.Profiles;
+namespace daasrule.api.DTOs.Profiles;
 
 public class ProfileDto
 {

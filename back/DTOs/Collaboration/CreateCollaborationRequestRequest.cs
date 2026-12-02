@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace daamtavre.api.DTOs.Collaboration;
+namespace daasrule.api.DTOs.Collaboration;
 
 public class CreateCollaborationRequestRequest
 {

@@ -5,7 +5,7 @@ obj/
 .git/
 .vs/
 Uploads/
-daamtavre.api.Tests/
+daasrule.api.Tests/
 *.user
 appsettings.Development.json
 

@@ -1,10 +1,10 @@
-using daamtavre.api.Data;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Data;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>
 /// Deletes an account the only way this data model safely can.

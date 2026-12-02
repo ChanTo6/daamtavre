@@ -1,6 +1,6 @@
-using daamtavre.api.Models;
+using daasrule.api.Models;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public record RefreshResult(string AccessToken, string RefreshToken, ApplicationUser User);
 

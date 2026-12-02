@@ -1,10 +1,10 @@
-using daamtavre.api.Data;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
-using daamtavre.api.Services;
+using daasrule.api.Data;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
+using daasrule.api.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>ProjectAccessService is the sole gate deciding whether a given user can view or
 /// modify a project - any regression here is a direct IDOR (e.g. a draft project becoming

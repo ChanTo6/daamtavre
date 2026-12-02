@@ -1,16 +1,16 @@
 using System.Security.Claims;
-using daamtavre.api.Configuration;
-using daamtavre.api.Constants;
-using daamtavre.api.DTOs.Auth;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Configuration;
+using daasrule.api.Constants;
+using daasrule.api.DTOs.Auth;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]

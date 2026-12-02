@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>Hangfire.MemoryStorage keeps its job/lock state in process-wide static fields, so
 /// every CustomWebApplicationFactory instance in this test run shares the same
@@ -31,8 +31,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Testing");
         Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", "Server=unused;Database=unused;");
         Environment.SetEnvironmentVariable("Jwt__Key", "test-signing-key-at-least-32-characters-long");
-        Environment.SetEnvironmentVariable("Jwt__Issuer", "daamtavre.api.tests");
-        Environment.SetEnvironmentVariable("Jwt__Audience", "daamtavre.client.tests");
+        Environment.SetEnvironmentVariable("Jwt__Issuer", "daasrule.api.tests");
+        Environment.SetEnvironmentVariable("Jwt__Audience", "daasrule.client.tests");
         Environment.SetEnvironmentVariable("RunMigrationsOnStartup", "false");
     }
 }

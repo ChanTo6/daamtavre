@@ -1,8 +1,8 @@
-using daamtavre.api.Services;
+using daasrule.api.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>GetFullPath is the only thing standing between a stored relative FilePath (which
 /// ultimately flows from user-controlled upload filenames and asset records) and the disk -
@@ -16,7 +16,7 @@ public class FileStorageServiceTests : IDisposable
 
     public FileStorageServiceTests()
     {
-        _rootPath = Path.Combine(Path.GetTempPath(), "daamtavre-tests-" + Guid.NewGuid());
+        _rootPath = Path.Combine(Path.GetTempPath(), "daasrule-tests-" + Guid.NewGuid());
         Directory.CreateDirectory(_rootPath);
 
         var configuration = new ConfigurationBuilder()
@@ -77,7 +77,7 @@ public class FileStorageServiceTests : IDisposable
     private sealed class FakeHostEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = "Testing";
-        public string ApplicationName { get; set; } = "daamtavre.api.Tests";
+        public string ApplicationName { get; set; } = "daasrule.api.Tests";
         public string ContentRootPath { get; set; } = string.Empty;
         public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
     }

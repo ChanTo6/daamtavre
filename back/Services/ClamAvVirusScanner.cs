@@ -1,6 +1,6 @@
 using nClam;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>Talks to a clamd daemon over TCP via the INSTREAM protocol. Requires clamd's
 /// StreamMaxLength to be configured at least as large as the app's max upload size.</summary>

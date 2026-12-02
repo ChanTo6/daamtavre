@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 /// <summary>
 /// Server-side half of the refresh flow. Only a SHA-256 hash of the token is stored, so a

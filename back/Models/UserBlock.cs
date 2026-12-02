@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 /// <summary>One user choosing not to see another. Required by Play's UGC policy alongside
 /// reporting: reporting is for content the platform should act on, blocking is for people

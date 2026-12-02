@@ -1,4 +1,4 @@
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>
 /// Lets a session be killed before its access token expires.

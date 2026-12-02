@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 public class ApplicationUser : IdentityUser
 {

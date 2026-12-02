@@ -8,10 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="daamtavre.api.Tests/**" />
-    <Content Remove="daamtavre.api.Tests/**" />
-    <EmbeddedResource Remove="daamtavre.api.Tests/**" />
-    <None Remove="daamtavre.api.Tests/**" />
+    <Compile Remove="daasrule.api.Tests/**" />
+    <Content Remove="daasrule.api.Tests/**" />
+    <EmbeddedResource Remove="daasrule.api.Tests/**" />
+    <None Remove="daasrule.api.Tests/**" />
   </ItemGroup>
 
   <ItemGroup>

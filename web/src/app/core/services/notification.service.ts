@@ -9,7 +9,7 @@ export interface NotificationItem {
   count: number;
 }
 
-const SEEN_KEY = 'daamtavre_notif_seen';
+const SEEN_KEY = 'daasrule_notif_seen';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {

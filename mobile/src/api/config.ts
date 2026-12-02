@@ -53,7 +53,7 @@ function resolveApiOrigin(): string {
   })!;
 }
 
-/** Origin only, no trailing slash - e.g. "https://api.daamtavre.ge". */
+/** Origin only, no trailing slash - e.g. "https://api.daasrule.ge". */
 export const API_ORIGIN = resolveApiOrigin();
 
 export const API_BASE = `${API_ORIGIN}/api`;

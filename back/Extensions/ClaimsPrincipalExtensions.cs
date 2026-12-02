@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-namespace daamtavre.api.Extensions;
+namespace daasrule.api.Extensions;
 
 public static class ClaimsPrincipalExtensions
 {

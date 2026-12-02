@@ -1,6 +1,6 @@
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.DTOs.Contributors;
+namespace daasrule.api.DTOs.Contributors;
 
 public class ContributorDto
 {

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace daamtavre.api.DTOs.Profiles;
+namespace daasrule.api.DTOs.Profiles;
 
 public class UpdateProfileRequest
 {

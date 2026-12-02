@@ -1,4 +1,4 @@
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>Used when ClamAv:Host is not configured, so the upload pipeline (statuses, Hangfire
 /// job, SignalR notifications) works end-to-end before a real clamd instance is wired in. Approves

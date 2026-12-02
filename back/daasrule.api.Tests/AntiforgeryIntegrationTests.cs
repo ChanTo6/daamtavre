@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>Covers the manual antiforgery-bypass-detection middleware in Program.cs, which
 /// calls IAntiforgery.ValidateRequestAsync directly (outside MVC's filter pipeline) for every

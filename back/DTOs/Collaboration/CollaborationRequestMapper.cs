@@ -1,6 +1,6 @@
-using daamtavre.api.Models;
+using daasrule.api.Models;
 
-namespace daamtavre.api.DTOs.Collaboration;
+namespace daasrule.api.DTOs.Collaboration;
 
 public static class CollaborationRequestMapper
 {

@@ -1,6 +1,6 @@
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 public class CollaborationRequest
 {

@@ -1,8 +1,8 @@
-using daamtavre.api.Configuration;
+using daasrule.api.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 /// <summary>
 /// Keeps a short-lived list of "every token this user held before time T is void".

@@ -1,11 +1,11 @@
-using daamtavre.api.Data;
-using daamtavre.api.Hubs;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Data;
+using daasrule.api.Hubs;
+using daasrule.api.Models.Enums;
 using Hangfire;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public class AssetScanService
 {

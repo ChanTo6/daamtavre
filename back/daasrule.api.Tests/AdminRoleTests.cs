@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
-using daamtavre.api.Constants;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Constants;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 [Collection("Integration")]
 public class AdminRoleTests : IClassFixture<CustomWebApplicationFactory>

@@ -1,8 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const ACCESS_KEY = 'daamtavre.access_token';
-const REFRESH_KEY = 'daamtavre.refresh_token';
+const ACCESS_KEY = 'daasrule.access_token';
+const REFRESH_KEY = 'daasrule.refresh_token';
 
 /**
  * expo-secure-store has no web implementation (it wraps Keychain/Keystore), so the web

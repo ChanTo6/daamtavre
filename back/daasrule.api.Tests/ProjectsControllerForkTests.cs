@@ -1,17 +1,17 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Projects;
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
-using daamtavre.api.Services;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Projects;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>Regression coverage for fix #1: ForkProject must only copy assets whose
 /// UploadStatus is Approved. Assets still Scanning (or Rejected) must never leak into a fork,

@@ -1,13 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
-using daamtavre.api.Configuration;
-using daamtavre.api.Data;
-using daamtavre.api.Models;
+using daasrule.api.Configuration;
+using daasrule.api.Data;
+using daasrule.api.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public class RefreshTokenService : IRefreshTokenService
 {

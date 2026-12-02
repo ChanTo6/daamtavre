@@ -1,4 +1,4 @@
-namespace daamtavre.api.Constants;
+namespace daasrule.api.Constants;
 
 public static class PagingDefaults
 {

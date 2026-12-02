@@ -1,13 +1,13 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Comments;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Comments;
+using daasrule.api.Extensions;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 [ApiController]
 [Route("api/projects/{projectId:int}/comments")]

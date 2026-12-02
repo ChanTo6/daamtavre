@@ -14,9 +14,9 @@ export function Brand({ tagline }: { tagline?: string }) {
       <Image
         source={require('../../assets/images/icon.png')}
         style={styles.logo}
-        accessibilityLabel="Daamtavre"
+        accessibilityLabel="Daasrule"
       />
-      <Text style={styles.wordmark}>Daamtavre</Text>
+      <Text style={styles.wordmark}>Daasrule</Text>
       {tagline ? <Text style={styles.tagline}>{tagline}</Text> : null}
     </View>
   );

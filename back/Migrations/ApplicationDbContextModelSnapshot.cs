@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using daamtavre.api.Data;
+using daasrule.api.Data;
 
 #nullable disable
 
-namespace daamtavre.api.Migrations
+namespace daasrule.api.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     partial class ApplicationDbContextModelSnapshot : ModelSnapshot
@@ -155,7 +155,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ApplicationUser", b =>
+            modelBuilder.Entity("daasrule.api.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -238,7 +238,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.CollaborationRequest", b =>
+            modelBuilder.Entity("daasrule.api.Models.CollaborationRequest", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -278,7 +278,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("CollaborationRequests");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ContentReport", b =>
+            modelBuilder.Entity("daasrule.api.Models.ContentReport", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -334,7 +334,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("ContentReports");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.MusicProject", b =>
+            modelBuilder.Entity("daasrule.api.Models.MusicProject", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -415,7 +415,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("MusicProjects");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectAsset", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectAsset", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -477,7 +477,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("ProjectAssets");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectComment", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectComment", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -516,7 +516,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("ProjectComments");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectRating", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectRating", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -552,7 +552,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("ProjectRatings");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectVersion", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectVersion", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -592,7 +592,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("ProjectVersions");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.RefreshToken", b =>
+            modelBuilder.Entity("daasrule.api.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -631,7 +631,7 @@ namespace daamtavre.api.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.UserBlock", b =>
+            modelBuilder.Entity("daasrule.api.Models.UserBlock", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -671,7 +671,7 @@ namespace daamtavre.api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", null)
+                    b.HasOne("daasrule.api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -680,7 +680,7 @@ namespace daamtavre.api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", null)
+                    b.HasOne("daasrule.api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -695,7 +695,7 @@ namespace daamtavre.api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", null)
+                    b.HasOne("daasrule.api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -704,22 +704,22 @@ namespace daamtavre.api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", null)
+                    b.HasOne("daasrule.api.Models.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.CollaborationRequest", b =>
+            modelBuilder.Entity("daasrule.api.Models.CollaborationRequest", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                    b.HasOne("daasrule.api.Models.MusicProject", "Project")
                         .WithMany("CollaborationRequests")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Requester")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Requester")
                         .WithMany("CollaborationRequests")
                         .HasForeignKey("RequesterId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -730,15 +730,15 @@ namespace daamtavre.api.Migrations
                     b.Navigation("Requester");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ContentReport", b =>
+            modelBuilder.Entity("daasrule.api.Models.ContentReport", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Reporter")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Reporter")
                         .WithMany()
                         .HasForeignKey("ReporterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "ReviewedBy")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "ReviewedBy")
                         .WithMany()
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -748,15 +748,15 @@ namespace daamtavre.api.Migrations
                     b.Navigation("ReviewedBy");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.MusicProject", b =>
+            modelBuilder.Entity("daasrule.api.Models.MusicProject", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Owner")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Owner")
                         .WithMany("MusicProjects")
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.MusicProject", "ParentProject")
+                    b.HasOne("daasrule.api.Models.MusicProject", "ParentProject")
                         .WithMany("Derivatives")
                         .HasForeignKey("ParentProjectId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -766,20 +766,20 @@ namespace daamtavre.api.Migrations
                     b.Navigation("ParentProject");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectAsset", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectAsset", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                    b.HasOne("daasrule.api.Models.MusicProject", "Project")
                         .WithMany("Assets")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ProjectVersion", "ProjectVersion")
+                    b.HasOne("daasrule.api.Models.ProjectVersion", "ProjectVersion")
                         .WithMany("Assets")
                         .HasForeignKey("ProjectVersionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "UploadedBy")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "UploadedBy")
                         .WithMany()
                         .HasForeignKey("UploadedById")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -792,20 +792,20 @@ namespace daamtavre.api.Migrations
                     b.Navigation("UploadedBy");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectComment", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectComment", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Author")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Author")
                         .WithMany("Comments")
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ProjectComment", "ParentComment")
+                    b.HasOne("daasrule.api.Models.ProjectComment", "ParentComment")
                         .WithMany("Replies")
                         .HasForeignKey("ParentCommentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                    b.HasOne("daasrule.api.Models.MusicProject", "Project")
                         .WithMany("Comments")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -818,15 +818,15 @@ namespace daamtavre.api.Migrations
                     b.Navigation("Project");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectRating", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectRating", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                    b.HasOne("daasrule.api.Models.MusicProject", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "User")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -837,15 +837,15 @@ namespace daamtavre.api.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectVersion", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectVersion", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "CreatedBy")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.MusicProject", "Project")
+                    b.HasOne("daasrule.api.Models.MusicProject", "Project")
                         .WithMany("Versions")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -856,9 +856,9 @@ namespace daamtavre.api.Migrations
                     b.Navigation("Project");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.RefreshToken", b =>
+            modelBuilder.Entity("daasrule.api.Models.RefreshToken", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "User")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -867,15 +867,15 @@ namespace daamtavre.api.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.UserBlock", b =>
+            modelBuilder.Entity("daasrule.api.Models.UserBlock", b =>
                 {
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Blocked")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Blocked")
                         .WithMany()
                         .HasForeignKey("BlockedId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("daamtavre.api.Models.ApplicationUser", "Blocker")
+                    b.HasOne("daasrule.api.Models.ApplicationUser", "Blocker")
                         .WithMany()
                         .HasForeignKey("BlockerId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -886,7 +886,7 @@ namespace daamtavre.api.Migrations
                     b.Navigation("Blocker");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ApplicationUser", b =>
+            modelBuilder.Entity("daasrule.api.Models.ApplicationUser", b =>
                 {
                     b.Navigation("CollaborationRequests");
 
@@ -895,7 +895,7 @@ namespace daamtavre.api.Migrations
                     b.Navigation("MusicProjects");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.MusicProject", b =>
+            modelBuilder.Entity("daasrule.api.Models.MusicProject", b =>
                 {
                     b.Navigation("Assets");
 
@@ -908,12 +908,12 @@ namespace daamtavre.api.Migrations
                     b.Navigation("Versions");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectComment", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectComment", b =>
                 {
                     b.Navigation("Replies");
                 });
 
-            modelBuilder.Entity("daamtavre.api.Models.ProjectVersion", b =>
+            modelBuilder.Entity("daasrule.api.Models.ProjectVersion", b =>
                 {
                     b.Navigation("Assets");
                 });

@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.DTOs.Moderation;
+namespace daasrule.api.DTOs.Moderation;
 
 public class CreateReportRequest
 {

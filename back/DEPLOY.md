@@ -1,4 +1,4 @@
-# Deploying daamtavre
+# Deploying daasrule
 
 The whole backend runs as one Docker Compose stack: the API, SQL Server, ClamAV, and a Caddy
 reverse proxy that terminates TLS. On a single VPS the deployment is essentially "fill in
@@ -13,8 +13,8 @@ would misbehave until uploads move to object storage and that state moves to a s
 
 1. **A server** — a small VPS is enough to start (2 vCPU / 4 GB RAM comfortably runs SQL
    Server Express + ClamAV + the API). Docker and the Compose plugin installed.
-2. **Two domains** (or two subdomains of one) — e.g. `api.daamtavre.ge` for the API and
-   `app.daamtavre.ge` for the web app — each with its DNS **A record pointing at the server's
+2. **Two domains** (or two subdomains of one) — e.g. `api.daasrule.ge` for the API and
+   `app.daasrule.ge` for the web app — each with its DNS **A record pointing at the server's
    IP**. Ports **80 and 443** open to the internet (Caddy needs them for TLS on both).
 3. **An SMTP provider** for password-reset email — Gmail is free and enough to launch with
    (see below). SendGrid, Mailgun, Amazon SES and Postmark work too.
@@ -32,11 +32,11 @@ address rather than your domain. Switch providers if either becomes a problem.
 
 ## Steps
 
-1. Clone the whole daamtavre repository to the server and run every command below from its
+1. Clone the whole daasrule repository to the server and run every command below from its
    `back/` folder. The web build is made from `../mobile`, so the other folders have to be there
    too.
 
-2. Publish the privacy/terms pages (the separate daamtavre-site repository) and note the URL
+2. Publish the privacy/terms pages (the separate daasrule-site repository) and note the URL
    for step 3.
 
 3. Create the secrets file:
@@ -46,7 +46,7 @@ address rather than your domain. Switch providers if either becomes a problem.
    Then edit `.env` and fill in every value — both domains, a strong SQL `sa` password and a
    different `APP_DB_PASSWORD` (the API connects with that restricted login, never `sa`), a 32+
    character `JWT_KEY` (`openssl rand -base64 48`), your SMTP credentials, the moderator
-   email, and `PRIVACY_POLICY_URL` once `daamtavre-site` is published. The lines marked
+   email, and `PRIVACY_POLICY_URL` once `daasrule-site` is published. The lines marked
    `👤 YOU` are the ones only you can supply.
 
 4. Bring the stack up:
@@ -118,12 +118,12 @@ up too if user files matter.
 docker compose stop api
 
 # 2. Copy the .bak into the db container and restore it (moves the data/log files into place).
-docker compose cp ./backups/daamtavre-YYYYMMDD-HHMMSS.bak db:/var/opt/mssql/backup/restore.bak
+docker compose cp ./backups/daasrule-YYYYMMDD-HHMMSS.bak db:/var/opt/mssql/backup/restore.bak
 docker compose exec -T db bash -c '
   /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "
-    ALTER DATABASE [daamtavre] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    RESTORE DATABASE [daamtavre] FROM DISK = N'\''/var/opt/mssql/backup/restore.bak'\'' WITH REPLACE;
-    ALTER DATABASE [daamtavre] SET MULTI_USER;"'
+    ALTER DATABASE [daasrule] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    RESTORE DATABASE [daasrule] FROM DISK = N'\''/var/opt/mssql/backup/restore.bak'\'' WITH REPLACE;
+    ALTER DATABASE [daasrule] SET MULTI_USER;"'
 
 # 3. Bring the API back.
 docker compose start api

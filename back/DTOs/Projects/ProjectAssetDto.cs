@@ -1,6 +1,6 @@
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.DTOs.Projects;
+namespace daasrule.api.DTOs.Projects;
 
 public class ProjectAssetDto
 {

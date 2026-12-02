@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Projects;
+namespace daasrule.api.DTOs.Projects;
 
 public class MusicProjectDetailDto : MusicProjectSummaryDto
 {

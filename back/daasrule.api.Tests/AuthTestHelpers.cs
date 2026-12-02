@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 /// <summary>Shared helper for integration tests that need an authenticated session: registers a
 /// fresh user and returns the cookies the server set so callers can replay them on subsequent
@@ -21,7 +21,7 @@ public static class AuthTestHelpers
         var setCookies = response.Headers.GetValues("Set-Cookie").ToList();
 
         var accessTokenCookie = setCookies.First(c => c.StartsWith("access_token=")).Split(';')[0];
-        var antiforgeryCookie = setCookies.First(c => c.StartsWith("__daamtavre-af=")).Split(';')[0];
+        var antiforgeryCookie = setCookies.First(c => c.StartsWith("__daasrule-af=")).Split(';')[0];
         var xsrfToken = Uri.UnescapeDataString(setCookies.First(c => c.StartsWith("XSRF-TOKEN=")).Split(';')[0].Split('=', 2)[1]);
 
         return (accessTokenCookie, antiforgeryCookie, xsrfToken);

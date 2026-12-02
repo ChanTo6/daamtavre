@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 public class ProjectComment
 {

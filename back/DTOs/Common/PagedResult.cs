@@ -1,7 +1,7 @@
-using daamtavre.api.Constants;
+using daasrule.api.Constants;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.DTOs.Common;
+namespace daasrule.api.DTOs.Common;
 
 public class PagedResult<T>
 {

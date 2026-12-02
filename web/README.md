@@ -1,6 +1,6 @@
-# Daamtavre
+# Daasrule
 
-Angular 21 SSR front-end for the daamtavre music-collaboration platform.
+Angular 21 SSR front-end for the daasrule music-collaboration platform.
 
 ## Required configuration before deploying
 
@@ -34,7 +34,7 @@ ng build                          # production config (default)
 ng build --configuration=staging  # staging config
 ```
 
-Output goes to `dist/daamtavre/`. Production builds disable source maps and use hashed,
+Output goes to `dist/daasrule/`. Production builds disable source maps and use hashed,
 long-cache-control filenames for static assets.
 
 ## Running unit tests
@@ -46,8 +46,8 @@ ng test
 ## Docker
 
 ```bash
-docker build -t daamtavre-front .
-docker run -p 4000:4000 -e NODE_ENV=production daamtavre-front
+docker build -t daasrule-front .
+docker run -p 4000:4000 -e NODE_ENV=production daasrule-front
 ```
 
 - The SSR Node server binds to `0.0.0.0:${PORT}` (default 4000) and expects a

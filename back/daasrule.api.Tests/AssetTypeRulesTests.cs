@@ -1,6 +1,6 @@
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 public class AssetTypeRulesTests
 {

@@ -1,6 +1,6 @@
-using daamtavre.api.Models;
+using daasrule.api.Models;
 
-namespace daamtavre.api.DTOs.Projects;
+namespace daasrule.api.DTOs.Projects;
 
 public static class ProjectMapper
 {

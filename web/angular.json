@@ -8,7 +8,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "daamtavre": {
+    "daasrule": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -89,10 +89,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "daamtavre:build:production"
+              "buildTarget": "daasrule:build:production"
             },
             "development": {
-              "buildTarget": "daamtavre:build:development",
+              "buildTarget": "daasrule:build:development",
               "proxyConfig": "proxy.conf.json"
             }
           },

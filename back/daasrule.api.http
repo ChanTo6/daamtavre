@@ -1,0 +1,6 @@
+@daasrule.api_HostAddress = http://localhost:5031
+
+GET {{daasrule.api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

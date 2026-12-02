@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 [Collection("Integration")]
 public class AuthControllerIntegrationTests : IClassFixture<CustomWebApplicationFactory>

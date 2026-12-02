@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Auth;
+namespace daasrule.api.DTOs.Auth;
 
 public class AuthResponse
 {

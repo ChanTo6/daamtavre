@@ -35,7 +35,7 @@ jobs:
       # Development is the only environment that serves the OpenAPI document ZAP scans from.
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://localhost:5031
-      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=daamtavre;User Id=sa;Password=Zap_Scan_0nly_Pass;TrustServerCertificate=True;Encrypt=True"
+      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=daasrule;User Id=sa;Password=Zap_Scan_0nly_Pass;TrustServerCertificate=True;Encrypt=True"
 
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
       - name: Start the API
         run: |
           export Jwt__Key="$(openssl rand -base64 48)"
-          dotnet run --project daamtavre.api.csproj --no-launch-profile > api.log 2>&1 &
+          dotnet run --project daasrule.api.csproj --no-launch-profile > api.log 2>&1 &
 
       - name: Wait for the API
         run: |

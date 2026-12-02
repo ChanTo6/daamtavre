@@ -1,7 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Extensions;
+namespace daasrule.api.Extensions;
 
 public static class DbUpdateExceptionExtensions
 {

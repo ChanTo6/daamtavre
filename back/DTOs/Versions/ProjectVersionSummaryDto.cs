@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Versions;
+namespace daasrule.api.DTOs.Versions;
 
 public class ProjectVersionSummaryDto
 {

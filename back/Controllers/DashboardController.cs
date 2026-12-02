@@ -1,11 +1,11 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Dashboard;
-using daamtavre.api.Extensions;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Dashboard;
+using daasrule.api.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 [ApiController]
 [Route("api/dashboard")]

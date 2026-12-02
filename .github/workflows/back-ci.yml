@@ -32,4 +32,4 @@ jobs:
         run: dotnet test --no-build --configuration Release --verbosity normal
 
       - name: Build Docker image
-        run: docker build -t daamtavre-api:${{ github.sha }} .
+        run: docker build -t daasrule-api:${{ github.sha }} .

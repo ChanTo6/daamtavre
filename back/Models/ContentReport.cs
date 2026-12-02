@@ -1,6 +1,6 @@
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models.Enums;
 
-namespace daamtavre.api.Models;
+namespace daasrule.api.Models;
 
 /// <summary>A user's report of objectionable content. Google Play and the App Store both
 /// require an in-app reporting path for user-generated content, and require that reports

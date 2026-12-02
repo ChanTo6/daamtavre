@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace daamtavre.api.Migrations
+namespace daasrule.api.Migrations
 {
     /// <inheritdoc />
     public partial class AddPerformanceIndexes : Migration

@@ -1,6 +1,6 @@
 using Hangfire.Dashboard;
 
-namespace daamtavre.api.Hangfire;
+namespace daasrule.api.Hangfire;
 
 /// <summary>The Hangfire dashboard is only mapped in Development (see Program.cs), but this
 /// filter is defense-in-depth: it stops the dashboard being wide open to anyone if

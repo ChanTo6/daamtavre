@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models.Enums;
+namespace daasrule.api.Models.Enums;
 
 /// <summary>Maps asset types to the file formats they accept. Uploads are restricted to two
 /// asset types regardless of project type: Lyrics ("Text", document formats) and FullTrack

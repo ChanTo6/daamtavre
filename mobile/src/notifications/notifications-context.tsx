@@ -14,7 +14,7 @@ import { useAuth } from '../auth/auth-context';
 import type { PendingCollaborationSummaryDto } from '../api/types';
 
 /** Same semantics as the web app's NotificationService: unread = pending - already seen. */
-const SEEN_KEY = 'daamtavre_notif_seen';
+const SEEN_KEY = 'daasrule_notif_seen';
 
 interface NotificationsState {
   pending: PendingCollaborationSummaryDto[];

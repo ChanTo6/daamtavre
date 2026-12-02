@@ -1,7 +1,7 @@
-using daamtavre.api.DTOs.Projects;
-using daamtavre.api.Models;
+using daasrule.api.DTOs.Projects;
+using daasrule.api.Models;
 
-namespace daamtavre.api.DTOs.Versions;
+namespace daasrule.api.DTOs.Versions;
 
 public static class ProjectVersionMapper
 {

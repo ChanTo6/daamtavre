@@ -1,8 +1,8 @@
-using daamtavre.api.Data;
-using daamtavre.api.Models;
+using daasrule.api.Data;
+using daasrule.api.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public class RatingService : IRatingService
 {

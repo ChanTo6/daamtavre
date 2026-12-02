@@ -1,9 +1,9 @@
-using daamtavre.api.Models;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Models;
+using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Data;
+namespace daasrule.api.Data;
 
 public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 {

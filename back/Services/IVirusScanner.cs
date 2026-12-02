@@ -1,4 +1,4 @@
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public record ScanResult(bool IsClean, string? ThreatName);
 

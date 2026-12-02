@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Daamtavre",
-    "slug": "daamtavre",
+    "name": "Daasrule",
+    "slug": "daasrule",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "daamtavre",
+    "scheme": "daasrule",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "ge.daamtavre.app",
+      "bundleIdentifier": "ge.daasrule.app",
       "associatedDomains": [
         "applinks:REPLACE_WITH_YOUR_DOMAIN"
       ]
     },
     "android": {
-      "package": "ge.daamtavre.app",
+      "package": "ge.daasrule.app",
       "adaptiveIcon": {
         "backgroundColor": "#0d0e12",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

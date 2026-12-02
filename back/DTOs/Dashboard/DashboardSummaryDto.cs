@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Dashboard;
+namespace daasrule.api.DTOs.Dashboard;
 
 public class DashboardSummaryDto
 {

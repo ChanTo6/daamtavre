@@ -1,4 +1,4 @@
-namespace daamtavre.api.Configuration;
+namespace daasrule.api.Configuration;
 
 public class JwtSettings
 {

@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\daamtavre.api.csproj" />
+    <ProjectReference Include="..\daasrule.api.csproj" />
   </ItemGroup>
 
 </Project>

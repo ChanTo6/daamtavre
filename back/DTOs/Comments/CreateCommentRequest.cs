@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace daamtavre.api.DTOs.Comments;
+namespace daasrule.api.DTOs.Comments;
 
 public class CreateCommentRequest
 {

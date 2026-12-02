@@ -1,13 +1,13 @@
-using daamtavre.api.Data;
-using daamtavre.api.DTOs.Profiles;
-using daamtavre.api.DTOs.Projects;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models.Enums;
+using daasrule.api.Data;
+using daasrule.api.DTOs.Profiles;
+using daasrule.api.DTOs.Projects;
+using daasrule.api.Extensions;
+using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 [ApiController]
 [Route("api/profiles")]

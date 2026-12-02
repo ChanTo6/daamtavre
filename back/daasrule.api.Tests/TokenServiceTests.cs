@@ -1,17 +1,17 @@
 using System.IdentityModel.Tokens.Jwt;
-using daamtavre.api.Configuration;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Configuration;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Microsoft.Extensions.Options;
 
-namespace daamtavre.api.Tests;
+namespace daasrule.api.Tests;
 
 public class TokenServiceTests
 {
     private static JwtSettings ValidSettings => new()
     {
-        Issuer = "daamtavre.api",
-        Audience = "daamtavre.client",
+        Issuer = "daasrule.api",
+        Audience = "daasrule.client",
         Key = "this-is-a-test-signing-key-at-least-32-chars",
         ExpiryMinutes = 60,
     };

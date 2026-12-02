@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models.Enums;
+namespace daasrule.api.Models.Enums;
 
 public enum ProjectType
 {

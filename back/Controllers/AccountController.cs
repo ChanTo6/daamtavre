@@ -1,14 +1,14 @@
-using daamtavre.api.Constants;
-using daamtavre.api.DTOs.Auth;
-using daamtavre.api.Extensions;
-using daamtavre.api.Models;
-using daamtavre.api.Services;
+using daasrule.api.Constants;
+using daasrule.api.DTOs.Auth;
+using daasrule.api.Extensions;
+using daasrule.api.Models;
+using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-namespace daamtavre.api.Controllers;
+namespace daasrule.api.Controllers;
 
 /// <summary>Account lifecycle that sits outside login/logout: refresh, password reset and
 /// deletion. Split from AuthController, which was already carrying enough.</summary>
@@ -91,9 +91,9 @@ public class AccountController : ControllerBase
 
             await _emailSender.SendAsync(
                 request.Email,
-                "Reset your daamtavre password",
+                "Reset your daasrule password",
                 $"""
-                 Someone asked to reset the password for this daamtavre account.
+                 Someone asked to reset the password for this daasrule account.
 
                  Open this link to choose a new one:
                  {resetUrl}
@@ -201,7 +201,7 @@ public class AccountController : ControllerBase
     /// <summary>
     /// Builds the emailed reset link.
     ///
-    /// This must be an https:// URL, never a custom scheme like daamtavre://. Custom schemes
+    /// This must be an https:// URL, never a custom scheme like daasrule://. Custom schemes
     /// are not exclusive on Android: any installed app may register the same one, and the
     /// system will happily offer it the link - so a malicious app could harvest password
     /// reset tokens straight out of a user's inbox. An https link can only be claimed by an

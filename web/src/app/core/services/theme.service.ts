@@ -3,7 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 
 export type Theme = 'dark' | 'light';
 
-const THEME_KEY = 'daamtavre_theme';
+const THEME_KEY = 'daasrule_theme';
 
 @Injectable({
   providedIn: 'root',

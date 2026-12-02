@@ -1,4 +1,4 @@
-namespace daamtavre.api.DTOs.Profiles;
+namespace daasrule.api.DTOs.Profiles;
 
 public class ProfileStatsDto
 {

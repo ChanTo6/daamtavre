@@ -1,4 +1,4 @@
-namespace daamtavre.api.Models.Enums;
+namespace daasrule.api.Models.Enums;
 
 /// <summary>Sniffs the first bytes of an uploaded file against known magic numbers for its
 /// claimed extension. The extension/content-type checks in AssetTypeRules trust whatever the

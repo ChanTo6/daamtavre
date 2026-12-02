@@ -1,5 +1,5 @@
 {
-  "name": "daamtavre",
+  "name": "daasrule",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
@@ -9,7 +9,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "e2e": "playwright test",
-    "serve:ssr:daamtavre": "node dist/daamtavre/server/server.mjs",
+    "serve:ssr:daasrule": "node dist/daasrule/server/server.mjs",
     "lint": "ng lint"
   },
   "private": true,

@@ -1,7 +1,7 @@
-using daamtavre.api.Data;
+using daasrule.api.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace daamtavre.api.Services;
+namespace daasrule.api.Services;
 
 public class ContentModerationService : IContentModerationService
 {
