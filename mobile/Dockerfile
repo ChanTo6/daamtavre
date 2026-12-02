@@ -24,6 +24,6 @@ RUN npx expo export --platform web
 # This stage never runs as a long-lived server: the caller (the compose stack in ../back,
 # service `web-build`) just copies /web-dist out to a shared volume, so one edge Caddy
 # container ends up serving the static files behind the same ports as the API.
-FROM alpine:3.20
+FROM alpine:3.24
 COPY --from=build /app/dist /web-dist
 CMD ["sh", "-c", "cp -a /web-dist/. /out/ && echo 'web build copied to /out'"]
