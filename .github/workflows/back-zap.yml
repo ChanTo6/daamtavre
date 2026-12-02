@@ -37,7 +37,7 @@ jobs:
       ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=daasrule;Username=postgres;Password=Zap_Scan_0nly_Pass"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
