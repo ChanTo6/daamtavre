@@ -7,7 +7,7 @@ RUN dotnet restore daasrule.api.csproj
 COPY . .
 RUN dotnet publish daasrule.api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # Needed for the HEALTHCHECK below; the base image has no HTTP client tooling installed.
