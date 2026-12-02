@@ -1,7 +1,7 @@
 # Builds the static web export of the app. Mobile builds go through EAS (see eas.json), not
 # this file — this is only for the browser build that the compose stack in ../back serves
 # (see ../back/DEPLOY.md and ../back/Caddyfile).
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
