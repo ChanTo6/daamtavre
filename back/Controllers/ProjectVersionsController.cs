@@ -146,11 +146,11 @@ public class ProjectVersionsController : ControllerBase
             return BadRequest("Only files that have passed the virus scan can be added to a version.");
         }
 
-        var nextVersionNumber = await _context.ProjectVersions
+        // MAX over a nullable column is NULL on an empty set; DefaultIfEmpty(0).Max() looks
+        // equivalent but SQL Server can't translate it (only the in-memory test provider can).
+        var nextVersionNumber = (await _context.ProjectVersions
             .Where(v => v.ProjectId == projectId)
-            .Select(v => v.VersionNumber)
-            .DefaultIfEmpty(0)
-            .MaxAsync() + 1;
+            .MaxAsync(v => (int?)v.VersionNumber) ?? 0) + 1;
 
         var version = new ProjectVersion
         {

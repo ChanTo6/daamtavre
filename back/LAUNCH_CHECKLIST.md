@@ -47,7 +47,8 @@ paid accounts, and Play paperwork.
 ## 🟠 High — do before real users
 
 - [x] ✅🟠 **Run `dotnet test`** — 42/42 passing on 2026-12-01. The integration tests use EF Core's in-memory provider, so they don't exercise SQL Server behaviour such as the unique indexes.
-- [ ] 👤🟠 **Run the stack once against a real SQL Server** (`docker compose up` locally or on the server) before real users: the latest migration's unique indexes, the `db-init` login and the API's startup have only been checked in tests and by reading, not on SQL Server.
+- [x] ✅🟠 **API against a real SQL Server** — 2026-12-02 on a throwaway SQL Server 2025 LocalDB instance: `db-init.sql` (run twice), all migrations, startup, and an HTTP smoke test (concurrent duplicate requests, reports and versions each produced one success and one 4xx). It found and fixed a query that made version creation fail on every real SQL Server.
+- [ ] 👤🟠 **Run the full Compose stack once** (`docker compose up` on the server): Caddy, ClamAV, the web build, and the API connecting as `daamtavre_app` over SQL authentication haven't been run together yet.
 - [x] ✅🟠 **API uses a restricted database login** (`daamtavre_app`, db_owner of its own database only), created by the `db-init` service; `sa` stays out of the API.
 - [x] ✅🟠 **Container log rotation** — every service caps its logs at 5 × 10 MB.
 - [x] ✅🟠 **Admin role re-checked against the database** on every admin request, so removing the role takes effect immediately.
