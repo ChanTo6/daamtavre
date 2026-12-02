@@ -6,7 +6,7 @@ Each folder is a separate project with its own dependencies, build and README.
 
 | Folder | What it is | Stack |
 |---|---|---|
-| [`back/`](back/README.md) | API, database, background jobs, deployment (Docker Compose + Caddy) | ASP.NET Core (.NET 10), SQL Server |
+| [`back/`](back/README.md) | API, database, background jobs, deployment (Docker Compose + Caddy) | ASP.NET Core (.NET 10), PostgreSQL |
 | [`mobile/`](mobile/README.md) | Android and iOS app; also exports the web build the deployment serves | Expo (React Native) |
 | [`web/`](web/README.md) | Angular web app (server-side rendered) | Angular 21 |
 

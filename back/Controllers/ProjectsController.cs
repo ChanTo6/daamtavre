@@ -82,10 +82,7 @@ public class ProjectsController : ControllerBase
             query = query.Where(p => p.ProjectType == projectType.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(genre))
-        {
-            query = query.Where(p => p.Genre == genre);
-        }
+        query = query.WhereGenre(genre);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

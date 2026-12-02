@@ -13,6 +13,7 @@ appsettings.Development.json
 # Database backups (see backup.sh) — never commit user data
 backups/
 *.bak
+*.dump
 
 # Files users upload while the API runs locally (FileStorage:RootPath) — user data
 /Uploads/

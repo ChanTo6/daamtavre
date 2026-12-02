@@ -11,7 +11,7 @@ commit real values into `appsettings*.json`.
 
 | Setting | Required in | Notes |
 |---|---|---|
-| `ConnectionStrings__DefaultConnection` | All environments | SQL Server connection string. |
+| `ConnectionStrings__DefaultConnection` | All environments | PostgreSQL connection string, e.g. `Host=localhost;Database=daasrule;Username=...;Password=...`. |
 | `Jwt__Key` | All environments | 32+ character signing secret. |
 | `Cors__AllowedOrigins__0` | Production | Real frontend origin (replaces `REPLACE_WITH_PRODUCTION_FRONTEND_URL`). |
 | `AllowedHosts` | Production | Real API hostname (replaces `REPLACE_WITH_PRODUCTION_HOSTNAME`). |
@@ -46,8 +46,11 @@ database before the new app version starts serving traffic.
 
 ## Running locally
 
+Needs a PostgreSQL server (17 is what production runs). Create a database and a role that owns
+it, then:
+
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=daasrule;Username=daasrule_app;Password=..."
 dotnet user-secrets set "Jwt:Key" "<32+ char random string>"
 dotnet ef database update
 dotnet run

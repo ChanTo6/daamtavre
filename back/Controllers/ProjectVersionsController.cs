@@ -147,7 +147,7 @@ public class ProjectVersionsController : ControllerBase
         }
 
         // MAX over a nullable column is NULL on an empty set; DefaultIfEmpty(0).Max() looks
-        // equivalent but SQL Server can't translate it (only the in-memory test provider can).
+        // equivalent but SQL databases can't translate it (only the in-memory test provider can).
         var nextVersionNumber = (await _context.ProjectVersions
             .Where(v => v.ProjectId == projectId)
             .MaxAsync(v => (int?)v.VersionNumber) ?? 0) + 1;

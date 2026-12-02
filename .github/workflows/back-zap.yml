@@ -16,26 +16,25 @@ jobs:
 
     services:
       db:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        image: postgres:17
         env:
-          ACCEPT_EULA: "Y"
           # Throwaway container that exists only for this job.
-          MSSQL_SA_PASSWORD: Zap_Scan_0nly_Pass
+          POSTGRES_PASSWORD: Zap_Scan_0nly_Pass
+          POSTGRES_DB: daasrule
         ports:
-          - 1433:1433
+          - 5432:5432
         # The API exits at startup if the database isn't reachable yet.
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Zap_Scan_0nly_Pass -C -Q 'SELECT 1'"
+          --health-cmd "pg_isready -U postgres -d daasrule"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 12
-          --health-start-period 30s
 
     env:
       # Development is the only environment that serves the OpenAPI document ZAP scans from.
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://localhost:5031
-      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=daasrule;User Id=sa;Password=Zap_Scan_0nly_Pass;TrustServerCertificate=True;Encrypt=True"
+      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=daasrule;Username=postgres;Password=Zap_Scan_0nly_Pass"
 
     steps:
       - uses: actions/checkout@v4

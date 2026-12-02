@@ -140,7 +140,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<CollaborationRequest>()
             .HasIndex(c => new { c.ProjectId, c.RequesterId })
             .IsUnique()
-            .HasFilter($"[Status] = {(int)CollaborationStatus.Pending}");
+            .HasFilter($"\"Status\" = {(int)CollaborationStatus.Pending}");
 
         builder.Entity<ProjectVersion>()
             .HasIndex(v => new { v.ProjectId, v.VersionNumber })
@@ -149,12 +149,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ContentReport>()
             .HasIndex(r => new { r.ReporterId, r.TargetType, r.TargetId })
             .IsUnique()
-            .HasFilter($"[Status] = {(int)ReportStatus.Pending}");
+            .HasFilter($"\"Status\" = {(int)ReportStatus.Pending}");
 
         // CommunityController.GetTrending runs correlated COUNT subqueries against these three
         // tables filtered by the FK plus a CreatedAt >= cutoff predicate - a bare FK index
         // (already there from the relationship) can satisfy the equality half but still has to
-        // scan every row for that FK to apply the date filter. Composite indexes let SQL Server
+        // scan every row for that FK to apply the date filter. Composite indexes let the database
         // seek directly to the matching window instead.
         builder.Entity<ProjectRating>()
             .HasIndex(r => new { r.ProjectId, r.CreatedAt });
@@ -232,7 +232,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         // These mirror the [MaxLength]/[StringLength] limits already enforced at the DTO
         // level (CreateMusicProjectRequest, UpdateMusicProjectRequest, ForkProjectRequest,
         // CreateCommentRequest, UpdateProfileRequest, CreateProjectVersionRequest) - without
-        // a matching column constraint, the DB column is nvarchar(max) and anything bypassing
+        // a matching column constraint, the DB column is unbounded text and anything bypassing
         // model validation (a direct EF write, a future endpoint) could write unbounded text.
         builder.Entity<MusicProject>()
             .Property(p => p.Title)

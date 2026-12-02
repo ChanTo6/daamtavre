@@ -1,11 +1,12 @@
 # Production stack for daasrule. Turns the "provision infrastructure" step into
-# `docker compose up -d` on a single VPS.
+# `docker compose up -d` on a single VPS. Every image here runs on both x86 (amd64) and ARM
+# (arm64), so the same file works on an Oracle Cloud Ampere server.
 #
 #   caddy    - public entrypoint, terminates TLS (auto Let's Encrypt), reverse-proxies to the API
 #   api      - the .NET API (this repo's Dockerfile), reachable only through caddy
-#   db       - SQL Server, data on a named volume, not exposed to the host
+#   db       - PostgreSQL, data on a named volume, not exposed to the host
 #   clamav   - virus scanner the API streams uploads to
-#   db-init  - one-off: creates the restricted database login the API uses (db-init.sql)
+#   db-init  - one-off: creates the restricted database role the API uses (db-init.sql)
 #
 # Secrets and the domain come from a .env file next to this one (see .env.example). Only
 # caddy publishes ports; everything else is reachable only on the internal network.
@@ -23,45 +24,45 @@ x-logging: &logging
 
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: postgres:17
     restart: unless-stopped
     logging: *logging
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
-      MSSQL_PID: Express # free edition; enough for a single-instance app. Switch if you outgrow its limits.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - mssql-data:/var/opt/mssql
+      - postgres-data:/var/lib/postgresql/data
     networks:
       - daasrule
     healthcheck:
-      # $$ escapes compose substitution so the shell inside the container expands the env var.
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 30s
+      start_period: 20s
 
-  # The API connects as daasrule_app (db_owner of its own database only) instead of sa, so a
-  # compromised API can't reach the rest of the server. Runs on every `up` and then exits.
+  # The API connects as daasrule_app (owner of its own database only) instead of the postgres
+  # superuser, so a compromised API can't reach the rest of the server. Runs on every `up`
+  # and then exits.
   db-init:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: postgres:17
     logging: *logging
     depends_on:
       db:
         condition: service_healthy
     environment:
-      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - ./db-init.sql:/db-init.sql:ro
     entrypoint: ["/bin/bash", "-c"]
-    command: ["/opt/mssql-tools18/bin/sqlcmd -S db -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -i /db-init.sql -v APP_DB_PASSWORD=\"$$APP_DB_PASSWORD\""]
+    # $$ escapes compose substitution so the shell inside the container expands the env var.
+    command: ["psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1 -v app_password=\"$$APP_DB_PASSWORD\" -f /db-init.sql"]
     networks:
       - daasrule
 
   clamav:
-    image: clamav/clamav:latest
+    # The Debian-based official image; the Alpine-based clamav/clamav is x86-only.
+    image: clamav/clamav-debian:stable
     restart: unless-stopped
     logging: *logging
     volumes:
@@ -90,7 +91,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
 
       # --- Database ---
-      ConnectionStrings__DefaultConnection: "Server=db;Database=daasrule;User Id=daasrule_app;Password=${APP_DB_PASSWORD};TrustServerCertificate=True;Encrypt=True"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=daasrule;Username=daasrule_app;Password=${APP_DB_PASSWORD}"
 
       # Single-instance, so applying migrations on startup is safe (no other replica races
       # it). Revisit if you ever run more than one api container.
@@ -181,7 +182,7 @@ networks:
         - subnet: 172.28.0.0/16
 
 volumes:
-  mssql-data:
+  postgres-data:
   clamav-data:
   uploads:
   caddy-data:

@@ -1,8 +1,9 @@
 # Deploying daasrule
 
-The whole backend runs as one Docker Compose stack: the API, SQL Server, ClamAV, and a Caddy
-reverse proxy that terminates TLS. On a single VPS the deployment is essentially "fill in
-`.env`, then `docker compose up -d`".
+The whole backend runs as one Docker Compose stack: the API, PostgreSQL, ClamAV, and a Caddy
+reverse proxy that terminates TLS. On a single server the deployment is essentially "fill in
+`.env`, then `docker compose up -d`". Every image runs on x86 and ARM, so the target can be an
+ordinary VPS or an Oracle Cloud Always Free Ampere server (see the last section).
 
 This is a **single-instance** deployment. Uploaded files live on a local volume and the
 token-revocation / rate-limit state is in-process, so running more than one `api` replica
@@ -11,8 +12,9 @@ would misbehave until uploads move to object storage and that state moves to a s
 
 ## What you need first (👤 your part)
 
-1. **A server** — a small VPS is enough to start (2 vCPU / 4 GB RAM comfortably runs SQL
-   Server Express + ClamAV + the API). Docker and the Compose plugin installed.
+1. **A server** — 2 CPUs / 4 GB RAM is enough to start (PostgreSQL + ClamAV + the API), x86
+   or ARM. Docker and the Compose plugin installed. For Oracle Cloud's free ARM server, the
+   last section covers creating and preparing it.
 2. **Two domains** (or two subdomains of one) — e.g. `api.daasrule.ge` for the API and
    `app.daasrule.ge` for the web app — each with its DNS **A record pointing at the server's
    IP**. Ports **80 and 443** open to the internet (Caddy needs them for TLS on both).
@@ -43,8 +45,9 @@ address rather than your domain. Switch providers if either becomes a problem.
    ```bash
    cp .env.example .env
    ```
-   Then edit `.env` and fill in every value — both domains, a strong SQL `sa` password and a
-   different `APP_DB_PASSWORD` (the API connects with that restricted login, never `sa`), a 32+
+   Then edit `.env` and fill in every value — both domains, a strong `POSTGRES_PASSWORD` and a
+   different `APP_DB_PASSWORD` (the API connects with that restricted role, never as the
+   `postgres` superuser), a 32+
    character `JWT_KEY` (`openssl rand -base64 48`), your SMTP credentials, the moderator
    email, and `PRIVACY_POLICY_URL` once `daasrule-site` is published. The lines marked
    `👤 YOU` are the ones only you can supply.
@@ -53,7 +56,7 @@ address rather than your domain. Switch providers if either becomes a problem.
    ```bash
    docker compose up -d --build
    ```
-   First boot takes a few minutes: SQL Server initializes, ClamAV downloads its signature
+   First boot takes a few minutes: PostgreSQL initializes, ClamAV downloads its signature
    database (~200 MB), `web-build` exports the Expo web app and exits, the API applies
    migrations, and Caddy requests TLS certificates for both domains.
 
@@ -117,13 +120,10 @@ up too if user files matter.
 # 1. Stop the API so nothing writes while you restore.
 docker compose stop api
 
-# 2. Copy the .bak into the db container and restore it (moves the data/log files into place).
-docker compose cp ./backups/daasrule-YYYYMMDD-HHMMSS.bak db:/var/opt/mssql/backup/restore.bak
-docker compose exec -T db bash -c '
-  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "
-    ALTER DATABASE [daasrule] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    RESTORE DATABASE [daasrule] FROM DISK = N'\''/var/opt/mssql/backup/restore.bak'\'' WITH REPLACE;
-    ALTER DATABASE [daasrule] SET MULTI_USER;"'
+# 2. Replace the database's contents with the backup. --role makes everything it recreates
+#    owned by daasrule_app again, so the API can use it afterwards.
+docker compose exec -T db pg_restore -U postgres -d daasrule --clean --if-exists --no-owner \
+  --role=daasrule_app < ./backups/daasrule-YYYYMMDD-HHMMSS.dump
 
 # 3. Bring the API back.
 docker compose start api
@@ -133,10 +133,37 @@ Test this at least once against a throwaway restore before you need it for real.
 
 ## Notes
 
-- Only Caddy publishes ports (80/443). SQL Server, ClamAV and the API are reachable only on
+- Only Caddy publishes ports (80/443). PostgreSQL, ClamAV and the API are reachable only on
   the internal Docker network.
 - ClamAV's default `StreamMaxLength` (100 MB) comfortably covers the app's 50 MB upload cap.
   If you ever raise the upload limit past ~90 MB, raise `StreamMaxLength` to match or large
   files will fail scanning.
 - TLS certificates are stored in the `caddy-data` volume; keep it so restarts don't
   re-request certificates and hit Let's Encrypt rate limits.
+
+## Oracle Cloud Always Free (ARM)
+
+Oracle's terms, limits and console change; check its current Always Free documentation as you
+go. Use one Oracle account: the free tier is one per person, and accounts that break the terms
+can be closed without notice.
+
+1. **Create the server.** Compute → Instances → Create: image **Ubuntu 24.04** (the aarch64
+   build), shape **VM.Standard.A1.Flex** with as many OCPUs and GB of RAM as your free
+   allowance allows, and paste your SSH public key. If it says "out of capacity", try another
+   availability domain or try again later.
+2. **Keep the IP.** Give the instance a reserved public IP so it survives a stop/start, and
+   point both domains' DNS A records at it.
+3. **Open 80 and 443 in Oracle's firewall.** In the instance's VCN → Security List, add
+   ingress rules for TCP 80 and 443 from `0.0.0.0/0`.
+4. **Open them on the server too.** Oracle's Ubuntu images ship iptables rules that reject
+   everything except SSH, so the security list alone isn't enough. SSH in and run:
+   ```bash
+   sudo bash scripts/oracle-server-setup.sh
+   ```
+   from this `back/` folder after cloning the repo (`git clone` needs `git`, which the image
+   has). The script opens 80/443 in iptables and saves the rules, installs Docker with the
+   Compose plugin from Docker's own repository, and adds a 2 GB swap file if there's none.
+5. **Avoid idle reclamation.** Oracle may reclaim Always Free instances that stay nearly idle.
+   Upgrading the account to Pay As You Go keeps the free allowance and isn't subject to that;
+   read Oracle's current policy before deciding.
+6. Log out and back in (so your user can run `docker`), then follow **Steps** above.

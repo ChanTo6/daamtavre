@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Common;
 using daasrule.api.DTOs.Projects;
+using daasrule.api.Extensions;
 using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,12 +42,9 @@ public class CommunityController : ControllerBase
             baseQuery = baseQuery.Where(p => p.ProjectType == projectType.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(genre))
-        {
-            baseQuery = baseQuery.Where(p => p.Genre == genre);
-        }
+        baseQuery = baseQuery.WhereGenre(genre);
 
-        // The score is computed via correlated COUNT subqueries so SQL Server does the
+        // The score is computed via correlated COUNT subqueries so the database does the
         // aggregation, filtering, ranking, and paging itself - this used to load every
         // published project (plus every recent rating/comment/fork) into memory first and
         // rank in C#, which would degrade hard as the catalog grew.
@@ -93,10 +91,7 @@ public class CommunityController : ControllerBase
             query = query.Where(p => p.ProjectType == projectType.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(genre))
-        {
-            query = query.Where(p => p.Genre == genre);
-        }
+        query = query.WhereGenre(genre);
 
         var paged = await query
             .OrderByDescending(p => p.AverageRating)

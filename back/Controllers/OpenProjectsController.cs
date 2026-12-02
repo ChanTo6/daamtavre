@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Common;
 using daasrule.api.DTOs.Projects;
+using daasrule.api.Extensions;
 using daasrule.api.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -38,10 +39,7 @@ public class OpenProjectsController : ControllerBase
             query = query.Where(p => p.ProjectType == projectType.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(genre))
-        {
-            query = query.Where(p => p.Genre == genre);
-        }
+        query = query.WhereGenre(genre);
 
         if (!string.IsNullOrWhiteSpace(search))
         {

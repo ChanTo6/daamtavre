@@ -11,7 +11,7 @@ paid accounts, and Play paperwork.
 ## 🔴 Blockers — can't launch without these
 
 ### Infrastructure (mostly one step: deploy the stack)
-- [ ] 👤🔴 **A server (VPS)** with Docker + Compose. 2 vCPU / 4 GB RAM is enough to start.
+- [ ] 👤🔴 **A server** with Docker + Compose, x86 or ARM; 2 CPUs / 4 GB RAM is enough to start. Plan: Oracle Cloud Always Free (Ampere ARM) — `DEPLOY.md` has the steps and `scripts/oracle-server-setup.sh` prepares it.
 - [ ] 👤🔴 **A domain** with DNS pointing at the server; ports 80 + 443 open.
 - [x] ✅🔴 **API, database, ClamAV, TLS reverse proxy** — all in `docker-compose.yml` + `Caddyfile`. See `DEPLOY.md`.
 - [ ] 👤🔴 **Fill in `.env`** on the server (copy `.env.example`) and run `docker compose up -d --build`.
@@ -46,10 +46,10 @@ paid accounts, and Play paperwork.
 
 ## 🟠 High — do before real users
 
-- [x] ✅🟠 **Run `dotnet test`** — 42/42 passing on 2026-12-01. The integration tests use EF Core's in-memory provider, so they don't exercise SQL Server behaviour such as the unique indexes.
-- [x] ✅🟠 **API against a real SQL Server** — 2026-12-02 on a throwaway SQL Server 2025 LocalDB instance: `db-init.sql` (run twice), all migrations, startup, and an HTTP smoke test (concurrent duplicate requests, reports and versions each produced one success and one 4xx). It found and fixed a query that made version creation fail on every real SQL Server.
-- [ ] 👤🟠 **Run the full Compose stack once** (`docker compose up` on the server): Caddy, ClamAV, the web build, and the API connecting as `daasrule_app` over SQL authentication haven't been run together yet.
-- [x] ✅🟠 **API uses a restricted database login** (`daasrule_app`, db_owner of its own database only), created by the `db-init` service; `sa` stays out of the API.
+- [x] ✅🟠 **Run `dotnet test`** — 42/42 passing on 2026-12-02. The integration tests use EF Core's in-memory provider, so they don't exercise database behaviour such as the unique indexes; the smoke test below does.
+- [x] ✅🟠 **API against a real PostgreSQL 17** — 2026-12-02 on a throwaway local instance: `db-init.sql` (run twice), the migration, startup as `daasrule_app` with password auth, Hangfire on PostgreSQL, and an HTTP smoke test (case-insensitive genre filter and search, trending/top-rated, concurrent duplicate requests, reports and versions each giving one success and one 4xx, account deletion). The database moved from SQL Server to PostgreSQL the same day so the stack runs on ARM.
+- [ ] 👤🟠 **Run the full Compose stack once** (`docker compose up` on the server): Caddy, ClamAV, the web build and `db-init` inside Docker haven't been run together yet, and `scripts/oracle-server-setup.sh` hasn't been run on a real Oracle server.
+- [x] ✅🟠 **API uses a restricted database role** (`daasrule_app`, owner of its own database only, not a superuser), created by the `db-init` service; the `postgres` superuser stays out of the API.
 - [x] ✅🟠 **Container log rotation** — every service caps its logs at 5 × 10 MB.
 - [x] ✅🟠 **Admin role re-checked against the database** on every admin request, so removing the role takes effect immediately.
 - [x] ✅🟠 **Crash reporting** wired into the app (Sentry) — set `EXPO_PUBLIC_SENTRY_DSN` to switch it on.
@@ -63,7 +63,7 @@ paid accounts, and Play paperwork.
 ## 🟡 Medium — soon after launch
 
 - [ ] 🤖🟡 **Email confirmation on registration** — *recommended to defer until after launch.* Not a Play blocker. Moderation + rate limiting already cover the main abuse vectors, and it only adds real value once enforced — which adds signup friction and another deep-link flow. Better decided once SMTP is proven live and you can see real signup patterns. Say the word and it's a small change to add then.
-- [x] ✅🟡 **Dependency audit** — re-run 2026-12-01. API: `System.Security.Cryptography.Pkcs` 9.0.4 (pulled in by Microsoft.Data.SqlClient) had a high-severity advisory; pinned to 10.0.15, and `dotnet list package --vulnerable` is now clean. Mobile: `npm audit` findings are all Expo build tooling (not shipped in the app, not exploitable by users); `expo install --check` reports deps up to date. Re-check after each Expo SDK bump.
+- [x] ✅🟡 **Dependency audit** — re-run 2026-12-01. API: `dotnet list package --vulnerable` is clean. (The earlier `System.Security.Cryptography.Pkcs` advisory came from SQL Server's client, which left with the PostgreSQL switch, so its pin was removed.) Mobile: `npm audit` findings are all Expo build tooling (not shipped in the app, not exploitable by users); `expo install --check` reports deps up to date. Re-check after each Expo SDK bump.
 - [ ] 👤🟡 **Scaling prep** — only when you outgrow one server: move uploads to object storage (S3/Blob) and token-revocation/rate-limit state to Redis. Single instance is fine for launch.
 - [ ] 🟡 web build token is in `localStorage` (XSS-readable). Accepted trade-off for the shared-codebase web target, now backed by a strict Content-Security-Policy on the web domain (scripts only from that origin; see `Caddyfile`). The API's HttpOnly-cookie flow is still there if the browser build ever needs more hardening.
 

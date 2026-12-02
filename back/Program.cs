@@ -12,6 +12,7 @@ using daasrule.api.Services;
 using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -64,7 +65,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 // Integration tests run with ASPNETCORE_ENVIRONMENT=Testing and use EF Core's InMemory
-// provider instead of a real SQL Server - registering both providers in the same service
+// provider instead of a real PostgreSQL - registering both providers in the same service
 // provider throws, so this is a straight branch rather than a post-hoc service override.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -74,7 +75,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     }
     else
     {
-        options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure());
+        options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure());
     }
 });
 
@@ -300,7 +301,7 @@ if (!isLocalEnvironment &&
 
 builder.Services.AddSignalR();
 
-// Integration tests run with ASPNETCORE_ENVIRONMENT=Testing and have no real SQL Server to
+// Integration tests run with ASPNETCORE_ENVIRONMENT=Testing and have no real PostgreSQL to
 // point Hangfire's storage at - they get an in-memory job store instead so RecurringJob.AddOrUpdate
 // below (and any BackgroundJob.Enqueue call hit during a test) doesn't require real connectivity.
 builder.Services.AddHangfire(config =>
@@ -316,7 +317,7 @@ builder.Services.AddHangfire(config =>
     }
     else
     {
-        config.UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"));
+        config.UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString));
     }
 });
 builder.Services.AddHangfireServer();
