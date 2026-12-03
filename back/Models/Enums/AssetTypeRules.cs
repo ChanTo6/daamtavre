@@ -58,6 +58,11 @@ public static class AssetTypeRules
     public static long GetMaxFileSizeBytes(AssetType assetType) =>
         MaxFileSizeBytesByAssetType[assetType];
 
+    /// <summary>Audio the app can play in place (every accepted audio format). Documents are
+    /// download-only.</summary>
+    public static bool IsAudioExtension(string extension) =>
+        AudioExtensions.Contains(extension.ToLowerInvariant());
+
     public static string GetContentType(string extension) =>
         ContentTypesByExtension.GetValueOrDefault(extension.ToLowerInvariant(), "application/octet-stream");
 }

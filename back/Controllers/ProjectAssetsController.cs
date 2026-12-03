@@ -7,6 +7,7 @@ using daasrule.api.Models.Enums;
 using daasrule.api.Services;
 using Hangfire;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -22,21 +23,28 @@ public class ProjectAssetsController : ControllerBase
 {
     private const int MaxStoredFileNameLength = 255;
 
+    // Long enough to listen to a whole track and seek around in it (each seek is a fresh
+    // range request carrying the same token); the app asks for a new one on every play.
+    private static readonly TimeSpan StreamTokenLifetime = TimeSpan.FromHours(2);
+
     private readonly ApplicationDbContext _context;
     private readonly IFileStorageService _fileStorageService;
     private readonly IProjectAccessService _access;
     private readonly ILogger<ProjectAssetsController> _logger;
+    private readonly ITimeLimitedDataProtector _streamTokens;
 
     public ProjectAssetsController(
         ApplicationDbContext context,
         IFileStorageService fileStorageService,
         IProjectAccessService access,
-        ILogger<ProjectAssetsController> logger)
+        ILogger<ProjectAssetsController> logger,
+        IDataProtectionProvider dataProtection)
     {
         _context = context;
         _fileStorageService = fileStorageService;
         _access = access;
         _logger = logger;
+        _streamTokens = dataProtection.CreateProtector("daasrule.assets.stream").ToTimeLimitedDataProtector();
     }
 
     private string CurrentUserId => User.GetUserId();
@@ -145,39 +153,110 @@ public class ProjectAssetsController : ControllerBase
     [EnableRateLimiting("download")]
     public async Task<IActionResult> DownloadAsset(int projectId, int assetId)
     {
-        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
-        if (project is null)
+        var servable = await FindServableAssetAsync(projectId, assetId, CurrentUserIdOrNull);
+        if (servable is null)
         {
             return NotFound();
         }
 
-        if (!await _access.CanViewAsync(project, CurrentUserIdOrNull))
+        var (asset, fullPath) = servable.Value;
+
+        // Content type re-derived from the stored path rather than the saved ContentType column:
+        // rows written before the upload fix hold whatever the client claimed.
+        return PhysicalFile(
+            fullPath,
+            AssetTypeRules.GetContentType(Path.GetExtension(asset.FilePath)),
+            asset.FileName,
+            enableRangeProcessing: true);
+    }
+
+    /// <summary>Issues a token for <see cref="StreamAsset"/>. Same visibility rules as a
+    /// download, checked here with the caller's own credentials; only audio is playable.</summary>
+    [HttpGet("{projectId:int}/assets/{assetId:int}/stream-token")]
+    [AllowAnonymous]
+    [EnableRateLimiting("download")]
+    public async Task<ActionResult<AssetStreamTokenDto>> GetStreamToken(int projectId, int assetId)
+    {
+        var userId = CurrentUserIdOrNull;
+        var servable = await FindServableAssetAsync(projectId, assetId, userId);
+        if (servable is null || !AssetTypeRules.IsAudioExtension(Path.GetExtension(servable.Value.Asset.FilePath)))
         {
             return NotFound();
+        }
+
+        var expiresAt = DateTimeOffset.UtcNow.Add(StreamTokenLifetime);
+        var token = _streamTokens.Protect($"{projectId}:{assetId}:{userId}", expiresAt);
+
+        Response.Headers.CacheControl = "no-store";
+        return new AssetStreamTokenDto { Token = token, ExpiresAt = expiresAt };
+    }
+
+    /// <summary>Serves an audio asset inline, with range support so players can start before
+    /// the whole file arrives and seek. Authorised by the token alone, but every request still
+    /// re-runs the visibility check for the user it was issued to: a project made private or an
+    /// asset taken down stops playing straight away rather than when the token expires.</summary>
+    [HttpGet("{projectId:int}/assets/{assetId:int}/stream")]
+    [AllowAnonymous]
+    [EnableRateLimiting("stream")]
+    public async Task<IActionResult> StreamAsset(int projectId, int assetId, [FromQuery] string? token)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return NotFound();
+        }
+
+        string payload;
+        try
+        {
+            payload = _streamTokens.Unprotect(token);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            // Expired, tampered with, or minted with keys this server no longer has.
+            return NotFound();
+        }
+
+        var parts = payload.Split(':', 3);
+        if (parts.Length != 3 || parts[0] != projectId.ToString() || parts[1] != assetId.ToString())
+        {
+            return NotFound();
+        }
+
+        var userId = string.IsNullOrEmpty(parts[2]) ? null : parts[2];
+        var servable = await FindServableAssetAsync(projectId, assetId, userId);
+        if (servable is null || !AssetTypeRules.IsAudioExtension(Path.GetExtension(servable.Value.Asset.FilePath)))
+        {
+            return NotFound();
+        }
+
+        var (asset, fullPath) = servable.Value;
+        Response.Headers.CacheControl = "private, no-store";
+        return PhysicalFile(
+            fullPath,
+            AssetTypeRules.GetContentType(Path.GetExtension(asset.FilePath)),
+            enableRangeProcessing: true);
+    }
+
+    /// <summary>The asset if <paramref name="userId"/> (null = anonymous) may see it, it has
+    /// passed scanning and its file is on disk; otherwise null, which callers turn into a 404
+    /// so as not to reveal that a hidden project or asset exists.</summary>
+    private async Task<(ProjectAsset Asset, string FullPath)?> FindServableAssetAsync(int projectId, int assetId, string? userId)
+    {
+        var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);
+        if (project is null || !await _access.CanViewAsync(project, userId))
+        {
+            return null;
         }
 
         var asset = await _context.ProjectAssets
             .FirstOrDefaultAsync(a => a.Id == assetId && a.ProjectId == projectId);
-
-        if (asset is null)
+        if (asset is null || asset.UploadStatus != AssetUploadStatus.Approved)
         {
-            return NotFound();
-        }
-
-        if (asset.UploadStatus != AssetUploadStatus.Approved)
-        {
-            return NotFound();
+            return null;
         }
 
         var fullPath = _fileStorageService.GetFullPath(asset.FilePath);
-        if (!System.IO.File.Exists(fullPath))
-        {
-            return NotFound();
-        }
-
-        // Content type re-derived from the stored path rather than the saved ContentType column:
-        // rows written before the upload fix hold whatever the client claimed.
-        return PhysicalFile(fullPath, AssetTypeRules.GetContentType(Path.GetExtension(asset.FilePath)), asset.FileName);
+        return System.IO.File.Exists(fullPath) ? (asset, fullPath) : null;
     }
 
     private Task<long> GetStorageUsageAsync() =>

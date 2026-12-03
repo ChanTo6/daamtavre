@@ -156,6 +156,12 @@ export interface ProjectAssetDto {
   rejectionReason: string | null;
 }
 
+/** Short-lived permission to stream one asset; see `projects.assetStreamToken`. */
+export interface AssetStreamTokenDto {
+  token: string;
+  expiresAt: string;
+}
+
 export interface MusicProjectDetailDto extends MusicProjectSummaryDto {
   assets: ProjectAssetDto[];
 }

@@ -9,6 +9,7 @@ import {
   ratings as ratingsApi,
 } from '../../../api/endpoints';
 import { downloadAsset } from '../../../api/download';
+import { AudioPlayer, isPlayableAsset } from '../../../components/audio-player';
 import {
   AssetUploadStatus,
   ReportTargetType,
@@ -596,6 +597,13 @@ function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: num
           })}
           tone="danger"
         />
+      ) : null}
+
+      {isPlayableAsset(asset) ? (
+        <>
+          <View style={{ height: spacing.sm }} />
+          <AudioPlayer projectId={projectId} assetId={asset.id} />
+        </>
       ) : null}
 
       {approved ? (

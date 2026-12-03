@@ -239,6 +239,10 @@ export const ka: Record<TranslationKey, string> = {
   'upload.done': 'ატვირთვა დასრულდა — მიმდინარეობს შემოწმება…',
   'upload.failed': 'ატვირთვა ვერ მოხერხდა.',
   'upload.unsupported': 'ფაილის ეს ტიპი არ არის დაშვებული. დაშვებულია: {allowed}',
+  'player.play': 'დაკვრა',
+  'player.pause': 'პაუზა',
+  'player.seek': 'დაკვრის პოზიცია',
+  'player.cantPlay': 'ამ ფაილის დაკვრა ამ მოწყობილობაზე ვერ ხერხდება. გადმოწერე და ისე მოუსმინე.',
   'download.gone': 'ეს ფაილი აღარ არის ხელმისაწვდომი.',
   'download.failed': 'ჩამოტვირთვა ვერ მოხერხდა. სცადე თავიდან.',
   'download.cantOpen':

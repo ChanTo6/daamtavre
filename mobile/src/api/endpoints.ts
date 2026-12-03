@@ -2,6 +2,7 @@ import { api } from './client';
 import { API_BASE } from './config';
 import type {
   AuthResponse,
+  AssetStreamTokenDto,
   ContentReportDto,
   ReportStatus,
   TwoFactorRecoveryCodes,
@@ -141,6 +142,12 @@ export const projects = {
   /** Absolute URL - handed to Linking/the browser rather than fetched through the client. */
   assetDownloadUrl: (projectId: number, assetId: number) =>
     `${API_BASE}/projects/${projectId}/assets/${assetId}/download`,
+  /** Fetched with the caller's credentials; the token then stands in for them in the
+   *  stream URL, because an audio player cannot attach an Authorization header. */
+  assetStreamToken: (projectId: number, assetId: number) =>
+    api.get<AssetStreamTokenDto>(`/projects/${projectId}/assets/${assetId}/stream-token`),
+  assetStreamUrl: (projectId: number, assetId: number, token: string) =>
+    `${API_BASE}/projects/${projectId}/assets/${assetId}/stream?token=${encodeURIComponent(token)}`,
 };
 
 export const openProjects = {

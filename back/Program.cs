@@ -485,6 +485,18 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0
         }));
 
+    // Playback: one play is a token fetch plus a handful of range requests (more when the
+    // listener seeks), so this sits above "download". Keyed by IP because the stream requests
+    // themselves carry no Authorization header.
+    options.AddPolicy("stream", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 120,
+            QueueLimit = 0
+        }));
+
     // Every other endpoint (comments, ratings, collaboration requests, search/list browsing,
     // downloads) previously had no rate limiting at all - this is a general-purpose backstop
     // against scraping/spam/storage-exhaustion abuse, well above normal interactive usage.
