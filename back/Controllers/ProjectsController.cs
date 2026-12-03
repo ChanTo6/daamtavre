@@ -3,6 +3,7 @@ using daasrule.api.DTOs.Common;
 using daasrule.api.DTOs.Contributors;
 using daasrule.api.DTOs.Projects;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Models.Enums;
 using daasrule.api.Services;
@@ -186,6 +187,7 @@ public class ProjectsController : ControllerBase
 
     [HttpPost]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<MusicProjectDetailDto>> CreateProject(CreateMusicProjectRequest request)
     {
         var project = new MusicProject
@@ -209,6 +211,7 @@ public class ProjectsController : ControllerBase
 
     [HttpPost("{id:int}/fork")]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<MusicProjectDetailDto>> ForkProject(int id, ForkProjectRequest request)
     {
         var source = await _context.MusicProjects
@@ -305,6 +308,7 @@ public class ProjectsController : ControllerBase
 
     [HttpPost("{id:int}/publish")]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<IActionResult> PublishProject(int id)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == id);

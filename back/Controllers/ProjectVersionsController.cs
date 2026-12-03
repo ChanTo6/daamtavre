@@ -2,6 +2,7 @@ using daasrule.api.Data;
 using daasrule.api.DTOs.Projects;
 using daasrule.api.DTOs.Versions;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Models.Enums;
 using daasrule.api.Services;
@@ -113,6 +114,7 @@ public class ProjectVersionsController : ControllerBase
 
     [HttpPost]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<ProjectVersionDetailDto>> CreateVersion(int projectId, CreateProjectVersionRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);

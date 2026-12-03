@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Collaboration;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Models.Enums;
 using daasrule.api.Services;
@@ -74,6 +75,7 @@ public class CollaborationController : ControllerBase
     }
 
     [HttpPost("~/api/projects/{projectId:int}/collaboration-requests")]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<CollaborationRequestDto>> CreateRequest(int projectId, CreateCollaborationRequestRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);

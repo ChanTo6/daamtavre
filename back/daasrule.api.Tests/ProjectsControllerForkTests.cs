@@ -123,7 +123,7 @@ public class ProjectsControllerForkTests : IClassFixture<CustomWebApplicationFac
         var ownerId = await RegisterUserAndGetIdAsync(ownerCookies.AccessTokenCookie);
         var sourceProjectId = await SeedForkableProjectAsync(ownerId);
 
-        var forkerCookies = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client);
+        var forkerCookies = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client, _factory);
 
         var forkRequest = NewAuthenticatedRequest(HttpMethod.Post, $"/api/projects/{sourceProjectId}/fork",
             forkerCookies.AccessTokenCookie, forkerCookies.AntiforgeryCookie, forkerCookies.XsrfToken,
@@ -152,7 +152,7 @@ public class ProjectsControllerForkTests : IClassFixture<CustomWebApplicationFac
         using var scope = _factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var email = $"{Guid.NewGuid():N}@test.local";
-        var user = new ApplicationUser { UserName = email, Email = email, DisplayName = "Owner" };
+        var user = new ApplicationUser { UserName = email, Email = email, DisplayName = "Owner", EmailConfirmed = true };
         Assert.True((await users.CreateAsync(user)).Succeeded);
 
         var token = scope.ServiceProvider.GetRequiredService<ITokenService>().CreateToken(user, []);

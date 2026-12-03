@@ -12,4 +12,8 @@ public class RegisterRequest
 
     [Required, MaxLength(100)]
     public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>The user ticked "I am at least AccountRules.MinimumAge years old".</summary>
+    [Range(typeof(bool), "true", "true", ErrorMessage = "You must confirm that you meet the minimum age to use Daasrule.")]
+    public bool ConfirmsMinimumAge { get; set; }
 }

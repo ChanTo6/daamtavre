@@ -17,11 +17,21 @@ public class AuthDtoValidationTests
     [InlineData("longenough1", true)]
     public void RegisterRequest_EnforcesMinimumPasswordLength(string password, bool expectedValid)
     {
-        var dto = new RegisterRequest { Email = "a@b.com", Password = password, DisplayName = "Alice" };
+        var dto = new RegisterRequest { Email = "a@b.com", Password = password, DisplayName = "Alice", ConfirmsMinimumAge = true };
 
         var results = Validate(dto);
 
         Assert.Equal(expectedValid, results.Count == 0);
+    }
+
+    [Fact]
+    public void RegisterRequest_RequiresTheMinimumAgeConfirmation()
+    {
+        var dto = new RegisterRequest { Email = "a@b.com", Password = "longenough1", DisplayName = "Alice", ConfirmsMinimumAge = false };
+
+        var results = Validate(dto);
+
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(RegisterRequest.ConfirmsMinimumAge)));
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class AdminRoleTests : IClassFixture<CustomWebApplicationFactory>
 
     /// <summary>Signs a token that claims the Admin role, optionally without granting the role in
     /// the database - which is what a token issued before the role was removed looks like.</summary>
-    private async Task<string> AdminTokenAsync(bool grantRoleInDatabase)
+    private async Task<string> AdminTokenAsync(bool grantRoleInDatabase, bool twoFactorEnabled = true)
     {
         using var scope = _factory.Services.CreateScope();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
@@ -38,7 +38,14 @@ public class AdminRoleTests : IClassFixture<CustomWebApplicationFactory>
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var email = $"{Guid.NewGuid():N}@test.local";
-        var user = new ApplicationUser { UserName = email, Email = email, DisplayName = "Moderator" };
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            DisplayName = "Moderator",
+            EmailConfirmed = true,
+            TwoFactorEnabled = twoFactorEnabled,
+        };
         Assert.True((await users.CreateAsync(user)).Succeeded);
         if (grantRoleInDatabase)
         {
@@ -65,5 +72,14 @@ public class AdminRoleTests : IClassFixture<CustomWebApplicationFactory>
     public async Task AdminEndpoint_RejectsATokenWhoseRoleWasRemoved()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, await GetReportsAsync(await AdminTokenAsync(grantRoleInDatabase: false)));
+    }
+
+    /// <summary>Moderator powers are worth stealing, so a moderator whose account isn't
+    /// protected by an authenticator app is turned away until it is.</summary>
+    [Fact]
+    public async Task AdminEndpoint_RejectsAModeratorWithoutTwoFactor()
+    {
+        var token = await AdminTokenAsync(grantRoleInDatabase: true, twoFactorEnabled: false);
+        Assert.Equal(HttpStatusCode.Forbidden, await GetReportsAsync(token));
     }
 }

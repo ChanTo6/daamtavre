@@ -12,10 +12,12 @@ namespace daasrule.api.Tests;
 [Collection("Integration")]
 public class AntiforgeryIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
     public AntiforgeryIntegrationTests(CustomWebApplicationFactory factory)
     {
+        _factory = factory;
         // SecurePolicy.Always outside Development (Program.cs) requires requests to look like
         // HTTPS, same reasoning as AuthControllerIntegrationTests.
         _client = factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -55,7 +57,8 @@ public class AntiforgeryIntegrationTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public async Task CreateProject_WithValidAntiforgeryCookieAndHeader_ReturnsCreated()
     {
-        var (accessTokenCookie, antiforgeryCookie, xsrfToken) = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client);
+        // Confirmed, because creating a project needs a confirmed email address.
+        var (accessTokenCookie, antiforgeryCookie, xsrfToken) = await AuthTestHelpers.RegisterAndGetCookiesAsync(_client, _factory);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/projects")
         {

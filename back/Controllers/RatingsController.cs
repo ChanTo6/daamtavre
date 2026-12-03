@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Ratings;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -57,6 +58,7 @@ public class RatingsController : ControllerBase
 
     [HttpPut]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<ProjectRatingSummaryDto>> RateProject(int projectId, RateProjectRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);

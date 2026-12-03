@@ -24,7 +24,8 @@ public class AuthControllerIntegrationTests : IClassFixture<CustomWebApplication
     {
         Email = email ?? $"{Guid.NewGuid()}@example.com",
         Password = "Password123!",
-        DisplayName = "Test User"
+        DisplayName = "Test User",
+        ConfirmsMinimumAge = true
     };
 
     [Fact]

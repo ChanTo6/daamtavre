@@ -14,6 +14,7 @@ using Hangfire.Dashboard;
 using Hangfire.MemoryStorage;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -93,7 +94,24 @@ builder.Services
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    // Password-reset, email-confirmation and authenticator (2FA) tokens. Without these,
+    // GeneratePasswordResetTokenAsync throws and "forgot password" fails for real accounts.
+    .AddDefaultTokenProviders();
+
+// Covers emailed password-reset and email-confirmation links.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+    options.TokenLifespan = TimeSpan.FromHours(3));
+
+// The keys that sign those links and the 2FA login step must survive a container restart,
+// or every link sent before a redeploy stops working. Production points this at a volume.
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("daasrule")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+}
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
@@ -243,6 +261,7 @@ builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ITokenRevocationService, TokenRevocationService>();
 builder.Services.AddScoped<IAccountDeletionService, AccountDeletionService>();
+builder.Services.AddScoped<AccountEmailService>();
 builder.Services.AddScoped<IContentModerationService, ContentModerationService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
@@ -297,6 +316,13 @@ if (!isLocalEnvironment &&
 {
     throw new InvalidOperationException(
         "PasswordReset:UrlTemplate must be set to an https:// URL containing {token} and {email} before deploying.");
+}
+
+if (!isLocalEnvironment &&
+    builder.Configuration["EmailConfirmation:UrlTemplate"]?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) != true)
+{
+    throw new InvalidOperationException(
+        "EmailConfirmation:UrlTemplate must be set to an https:// URL containing {userId} and {token} before deploying.");
 }
 
 builder.Services.AddSignalR();
@@ -412,7 +438,9 @@ builder.Services.AddCors(options =>
 // Throttles /api/auth/login and /api/auth/register per client IP so Identity's account
 // lockout (5 failed attempts/15 min, per-account) isn't the only defense against
 // brute-force/credential-stuffing - this also caps the request rate before it ever
-// reaches the password check.
+// reaches the password check. Configurable only so integration tests, which share one
+// client address, can make more than ten auth calls a minute.
+var authPermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPermitLimit", 10);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -430,7 +458,7 @@ builder.Services.AddRateLimiter(options =>
         factory: _ => new FixedWindowRateLimiterOptions
         {
             Window = TimeSpan.FromMinutes(1),
-            PermitLimit = 10,
+            PermitLimit = authPermitLimit,
             QueueLimit = 0
         }));
 

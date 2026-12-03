@@ -17,7 +17,7 @@ RUN apt-get update \
 
 # Uploaded files default to a relative "Uploads" path (FileStorage:RootPath) - mount a
 # volume here in production so they survive container restarts/redeploys.
-RUN mkdir -p /app/Uploads
+RUN mkdir -p /app/Uploads /app/keys
 
 COPY --from=build /app .
 

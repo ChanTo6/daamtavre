@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Comments;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -87,6 +88,7 @@ public class CommentsController : ControllerBase
 
     [HttpPost]
     [Authorize]
+    [RequireConfirmedEmail]
     public async Task<ActionResult<CommentDto>> AddComment(int projectId, CreateCommentRequest request)
     {
         var project = await _context.MusicProjects.FirstOrDefaultAsync(p => p.Id == projectId);

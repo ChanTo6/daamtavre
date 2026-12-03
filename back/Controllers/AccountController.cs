@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace daasrule.api.Controllers;
 
-/// <summary>Account lifecycle that sits outside login/logout: refresh, password reset and
-/// deletion. Split from AuthController, which was already carrying enough.</summary>
+/// <summary>Account lifecycle that sits outside login/logout: refresh, password reset, email
+/// confirmation, two-factor authentication and deletion.</summary>
 [ApiController]
 [Route("api/account")]
 public class AccountController : ControllerBase
@@ -20,13 +20,15 @@ public class AccountController : ControllerBase
     /// localized on the server - the client sends back exactly what it asked for.</summary>
     public const string DeleteConfirmationPhrase = "DELETE";
 
+    private const string AuthenticatorIssuer = "Daasrule";
+    private const int RecoveryCodeCount = 10;
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IAccountDeletionService _deletion;
-    private readonly IEmailSender _emailSender;
+    private readonly AccountEmailService _accountEmails;
     private readonly ITokenRevocationService _revocations;
-    private readonly IConfiguration _configuration;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
@@ -34,18 +36,16 @@ public class AccountController : ControllerBase
         SignInManager<ApplicationUser> signInManager,
         IRefreshTokenService refreshTokens,
         IAccountDeletionService deletion,
-        IEmailSender emailSender,
+        AccountEmailService accountEmails,
         ITokenRevocationService revocations,
-        IConfiguration configuration,
         ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _refreshTokens = refreshTokens;
         _deletion = deletion;
-        _emailSender = emailSender;
+        _accountEmails = accountEmails;
         _revocations = revocations;
-        _configuration = configuration;
         _logger = logger;
     }
 
@@ -69,6 +69,9 @@ public class AccountController : ControllerBase
             UserId = result.User.Id,
             Email = result.User.Email!,
             DisplayName = result.User.DisplayName,
+            EmailConfirmed = result.User.EmailConfirmed,
+            TwoFactorEnabled = result.User.TwoFactorEnabled,
+            IsModerator = await _userManager.IsInRoleAsync(result.User, AppRoles.Admin),
             AccessToken = result.AccessToken,
             RefreshToken = result.RefreshToken,
         });
@@ -86,22 +89,7 @@ public class AccountController : ControllerBase
 
         if (user is not null && !user.IsDeleted)
         {
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var resetUrl = BuildResetUrl(request.Email, token);
-
-            await _emailSender.SendAsync(
-                request.Email,
-                "Reset your daasrule password",
-                $"""
-                 Someone asked to reset the password for this daasrule account.
-
-                 Open this link to choose a new one:
-                 {resetUrl}
-
-                 The link expires shortly. If this wasn't you, nothing has changed and you
-                 can ignore this message.
-                 """);
-
+            await _accountEmails.SendPasswordResetAsync(user);
             _logger.LogInformation("Password reset requested for user {UserId}", user.Id);
         }
         else
@@ -130,10 +118,9 @@ public class AccountController : ControllerBase
         var result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
         if (!result.Succeeded)
         {
-            var errors = result.Errors.Select(e => e.Description).ToList();
-            _logger.LogInformation("Password reset failed for user {UserId}: {Errors}",
-                user.Id, string.Join("; ", errors));
-            return BadRequest(errors);
+            _logger.LogInformation("Password reset failed for user {UserId}: {ErrorCodes}",
+                user.Id, string.Join(", ", result.Errors.Select(e => e.Code)));
+            return BadRequest(result.Errors.Select(e => e.Description));
         }
 
         // A reset is how someone recovers a compromised account, so every existing session
@@ -146,6 +133,159 @@ public class AccountController : ControllerBase
 
         _logger.LogInformation("Password reset completed for user {UserId}", user.Id);
 
+        return NoContent();
+    }
+
+    /// <summary>Opened from the emailed link. Anonymous: the link may be opened on a device
+    /// where the user isn't signed in.</summary>
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(request.UserId);
+        if (user is null || user.IsDeleted)
+        {
+            return BadRequest("That confirmation link is invalid or has expired.");
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return NoContent();
+        }
+
+        var result = await _userManager.ConfirmEmailAsync(user, request.Token);
+        if (!result.Succeeded)
+        {
+            _logger.LogInformation("Email confirmation failed for user {UserId}", user.Id);
+            return BadRequest("That confirmation link is invalid or has expired.");
+        }
+
+        _logger.LogInformation("Email confirmed for user {UserId}", user.Id);
+        return NoContent();
+    }
+
+    [HttpPost("resend-confirmation")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResendConfirmation()
+    {
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            await _accountEmails.SendEmailConfirmationAsync(user);
+            _logger.LogInformation("Confirmation email re-sent for user {UserId}", user.Id);
+        }
+
+        return Accepted();
+    }
+
+    [HttpGet("2fa")]
+    [Authorize]
+    public async Task<ActionResult<TwoFactorStatusResponse>> GetTwoFactorStatus()
+    {
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        return Ok(new TwoFactorStatusResponse
+        {
+            Enabled = user.TwoFactorEnabled,
+            RecoveryCodesLeft = user.TwoFactorEnabled ? await _userManager.CountRecoveryCodesAsync(user) : 0,
+        });
+    }
+
+    /// <summary>First step of turning 2FA on: a new authenticator key for the app to add.
+    /// Nothing is enforced until /2fa/enable proves the app produces valid codes.</summary>
+    [HttpPost("2fa/setup")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<TwoFactorSetupResponse>> SetUpTwoFactor()
+    {
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        if (user.TwoFactorEnabled)
+        {
+            return BadRequest("Two-factor authentication is already on. Turn it off first to set up a new app.");
+        }
+
+        await _userManager.ResetAuthenticatorKeyAsync(user);
+        var key = (await _userManager.GetAuthenticatorKeyAsync(user))!;
+
+        var label = Uri.EscapeDataString($"{AuthenticatorIssuer}:{user.Email}");
+        var issuer = Uri.EscapeDataString(AuthenticatorIssuer);
+
+        return Ok(new TwoFactorSetupResponse
+        {
+            SharedKey = key,
+            AuthenticatorUri = $"otpauth://totp/{label}?secret={key}&issuer={issuer}&digits=6",
+        });
+    }
+
+    [HttpPost("2fa/enable")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<TwoFactorRecoveryCodesResponse>> EnableTwoFactor(EnableTwoFactorRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        if (user.TwoFactorEnabled)
+        {
+            return BadRequest("Two-factor authentication is already on.");
+        }
+
+        var code = NormalizeCode(request.Code);
+        var valid = await _userManager.VerifyTwoFactorTokenAsync(
+            user, _userManager.Options.Tokens.AuthenticatorTokenProvider, code);
+        if (!valid)
+        {
+            return BadRequest("That code isn't right. Check the time on your phone and try the newest code.");
+        }
+
+        await _userManager.SetTwoFactorEnabledAsync(user, true);
+        var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+
+        _logger.LogInformation("Two-factor authentication enabled for user {UserId}", user.Id);
+        return Ok(new TwoFactorRecoveryCodesResponse { RecoveryCodes = recoveryCodes!.ToList() });
+    }
+
+    [HttpPost("2fa/disable")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> DisableTwoFactor(DisableTwoFactorRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(User.GetUserId());
+        if (user is null || user.IsDeleted)
+        {
+            return NotFound();
+        }
+
+        var passwordProblem = await CheckPasswordAsync(user, request.Password, "2FA disable");
+        if (passwordProblem is not null)
+        {
+            return passwordProblem;
+        }
+
+        await _userManager.SetTwoFactorEnabledAsync(user, false);
+        await _userManager.ResetAuthenticatorKeyAsync(user);
+
+        _logger.LogWarning("Two-factor authentication disabled for user {UserId}", user.Id);
         return NoContent();
     }
 
@@ -173,18 +313,10 @@ public class AccountController : ControllerBase
             return NotFound();
         }
 
-        // Same lockout as login: otherwise a stolen session could guess the password here
-        // without limit, then use it to take the account over.
-        var passwordCheck = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-        if (passwordCheck.IsLockedOut)
+        var passwordProblem = await CheckPasswordAsync(user, request.Password, "Account deletion");
+        if (passwordProblem is not null)
         {
-            _logger.LogWarning("Account deletion blocked for user {UserId}: account is locked out.", user.Id);
-            return Unauthorized("Too many failed attempts. Try again later.");
-        }
-        if (!passwordCheck.Succeeded)
-        {
-            _logger.LogWarning("Account deletion rejected for user {UserId}: wrong password.", user.Id);
-            return Unauthorized("That password is not correct.");
+            return passwordProblem;
         }
 
         var removedProjects = await _deletion.DeleteAccountAsync(user.Id);
@@ -198,39 +330,25 @@ public class AccountController : ControllerBase
         });
     }
 
-    /// <summary>
-    /// Builds the emailed reset link.
-    ///
-    /// This must be an https:// URL, never a custom scheme like daasrule://. Custom schemes
-    /// are not exclusive on Android: any installed app may register the same one, and the
-    /// system will happily offer it the link - so a malicious app could harvest password
-    /// reset tokens straight out of a user's inbox. An https link can only be claimed by an
-    /// app that proves it owns the domain (Android App Links / iOS Universal Links), and
-    /// falls back to the browser rather than to an attacker if it can't be.
-    /// </summary>
-    private string BuildResetUrl(string email, string token)
+    /// <summary>Re-asks for the password before a sensitive change, with the same lockout as
+    /// login: otherwise a stolen session could guess the password here without limit.
+    /// Returns null when the password is right.</summary>
+    private async Task<IActionResult?> CheckPasswordAsync(ApplicationUser user, string password, string action)
     {
-        var template = _configuration["PasswordReset:UrlTemplate"];
-
-        if (string.IsNullOrWhiteSpace(template))
+        var check = await _signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+        if (check.IsLockedOut)
         {
-            return $"(no PasswordReset:UrlTemplate configured) token={token}";
+            _logger.LogWarning("{Action} blocked for user {UserId}: account is locked out.", action, user.Id);
+            return Unauthorized("Too many failed attempts. Try again later.");
         }
-
-        if (!template.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (!check.Succeeded)
         {
-            // Refusing to send is the safe failure: a reset email nobody receives is a
-            // support ticket, whereas one delivered over a hijackable scheme is a breach.
-            _logger.LogError(
-                "PasswordReset:UrlTemplate must be an https:// URL - custom schemes can be claimed " +
-                "by any app on Android. No reset link was sent.");
-
-            throw new InvalidOperationException(
-                "PasswordReset:UrlTemplate must be an https:// URL.");
+            _logger.LogWarning("{Action} rejected for user {UserId}: wrong password.", action, user.Id);
+            return Unauthorized("That password is not correct.");
         }
-
-        return template
-            .Replace("{token}", Uri.EscapeDataString(token))
-            .Replace("{email}", Uri.EscapeDataString(email));
+        return null;
     }
+
+    /// <summary>Authenticator apps show codes as "123 456"; people type them with the space.</summary>
+    public static string NormalizeCode(string code) => code.Replace(" ", string.Empty).Replace("-", string.Empty);
 }

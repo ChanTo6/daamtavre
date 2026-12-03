@@ -6,6 +6,10 @@ public class ApplicationUser : IdentityUser
 {
     public string DisplayName { get; set; } = string.Empty;
     public string? Bio { get; set; }
+
+    /// <summary>When the user confirmed at registration that they meet the minimum age
+    /// (AccountRules.MinimumAge). Kept as the record that they were asked.</summary>
+    public DateTime? AgeConfirmedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>Set when the user deletes their own account. The row survives because five

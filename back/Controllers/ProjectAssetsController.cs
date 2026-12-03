@@ -1,6 +1,7 @@
 using daasrule.api.Data;
 using daasrule.api.DTOs.Projects;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models;
 using daasrule.api.Models.Enums;
 using daasrule.api.Services;
@@ -43,6 +44,7 @@ public class ProjectAssetsController : ControllerBase
 
     [HttpPost("{id:int}/assets")]
     [Authorize]
+    [RequireConfirmedEmail]
     [RequestSizeLimit(50_000_000)]
     [EnableRateLimiting("upload")]
     public async Task<ActionResult<ProjectAssetDto>> UploadAsset(int id, [FromForm] UploadAssetRequest request)

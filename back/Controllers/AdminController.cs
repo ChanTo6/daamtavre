@@ -3,6 +3,7 @@ using daasrule.api.Data;
 using daasrule.api.DTOs.Common;
 using daasrule.api.DTOs.Moderation;
 using daasrule.api.Extensions;
+using daasrule.api.Filters;
 using daasrule.api.Models.Enums;
 using daasrule.api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +23,7 @@ namespace daasrule.api.Controllers;
 [ApiController]
 [Route("api/admin")]
 [Authorize(Roles = AppRoles.Admin)]
+[RequireTwoFactor]
 public class AdminController : ControllerBase
 {
     private readonly ApplicationDbContext _context;

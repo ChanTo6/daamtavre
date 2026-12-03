@@ -122,6 +122,11 @@ services:
       Smtp__UserName: ${SMTP_USERNAME}
       Smtp__Password: ${SMTP_PASSWORD}
       PasswordReset__UrlTemplate: ${PASSWORD_RESET_URL}
+      EmailConfirmation__UrlTemplate: ${EMAIL_CONFIRMATION_URL}
+
+      # Keys that sign reset/confirmation tokens and the 2FA login step. Kept on a volume so
+      # a container restart doesn't invalidate every link that is already in someone's inbox.
+      DataProtection__KeysPath: /app/keys
 
       # --- Moderation ---
       Admin__Emails__0: ${ADMIN_EMAIL}
@@ -130,6 +135,7 @@ services:
       Sentry__Dsn: ${SENTRY_DSN}
     volumes:
       - uploads:/app/Uploads
+      - dp-keys:/app/keys
     networks:
       - daasrule
 
@@ -185,6 +191,7 @@ volumes:
   postgres-data:
   clamav-data:
   uploads:
+  dp-keys:
   caddy-data:
   caddy-config:
   web-dist:

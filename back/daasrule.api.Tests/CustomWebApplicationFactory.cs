@@ -34,5 +34,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Jwt__Issuer", "daasrule.api.tests");
         Environment.SetEnvironmentVariable("Jwt__Audience", "daasrule.client.tests");
         Environment.SetEnvironmentVariable("RunMigrationsOnStartup", "false");
+        // Every test registers or signs in from the same "IP", so the production limit of a
+        // handful of auth attempts per minute would fail the run, not protect anything.
+        Environment.SetEnvironmentVariable("RateLimiting__AuthPermitLimit", "1000");
     }
 }
