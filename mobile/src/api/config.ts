@@ -19,6 +19,10 @@ const API_PORT = 5031;
 function resolveApiOrigin(): string {
   const explicit = process.env.EXPO_PUBLIC_API_BASE?.trim();
   if (explicit) {
+    // Plain http would send passwords and session tokens readable to anyone on the network.
+    if (!__DEV__ && !explicit.startsWith('https://')) {
+      throw new Error('EXPO_PUBLIC_API_BASE must be an https:// URL in a release build.');
+    }
     return explicit.replace(/\/+$/, '');
   }
 

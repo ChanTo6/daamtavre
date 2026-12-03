@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "ge.daasrule.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0d0e12",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

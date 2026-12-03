@@ -105,7 +105,7 @@ function MyProfile() {
         onPress={() => router.push('/account/delete')}
       />
 
-      <Text style={styles.footer}>Connected to {API_ORIGIN}</Text>
+      {__DEV__ ? <Text style={styles.footer}>Connected to {API_ORIGIN}</Text> : null}
     </Screen>
   );
 }

@@ -8,8 +8,8 @@ import { Button } from './ui';
  * the crash may well be *in* a provider, so this has to stand on its own. It uses the dark
  * palette directly, which is the app's default.
  *
- * The message is shown rather than hidden because there is nowhere else for a user to
- * report from - there is no crash reporter wired up yet (see the README).
+ * The raw error message is shown only in development: in a release build it can expose
+ * internals, and Sentry already receives the details.
  */
 export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
@@ -19,9 +19,11 @@ export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         This screen hit an error it couldn&apos;t recover from on its own.
       </Text>
 
-      <ScrollView style={styles.detailBox}>
-        <Text style={styles.detail}>{error.message}</Text>
-      </ScrollView>
+      {__DEV__ ? (
+        <ScrollView style={styles.detailBox}>
+          <Text style={styles.detail}>{error.message}</Text>
+        </ScrollView>
+      ) : null}
 
       <Button label="Try again" onPress={() => void retry()} />
     </View>

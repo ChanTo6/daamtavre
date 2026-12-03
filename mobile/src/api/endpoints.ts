@@ -64,8 +64,8 @@ export const moderation = {
     details: string | null;
   }) => api.post<void>('/reports', input),
   blocks: (signal?: AbortSignal) => api.get<BlockedUserDto[]>('/blocks', undefined, signal),
-  block: (userId: string) => api.post<void>(`/blocks/${userId}`, {}),
-  unblock: (userId: string) => api.delete<void>(`/blocks/${userId}`),
+  block: (userId: string) => api.post<void>(`/blocks/${encodeURIComponent(userId)}`, {}),
+  unblock: (userId: string) => api.delete<void>(`/blocks/${encodeURIComponent(userId)}`),
 };
 
 export const projects = {
@@ -175,7 +175,7 @@ export const collaboration = {
 export const profiles = {
   me: (signal?: AbortSignal) => api.get<ProfileDto>('/profiles/me', undefined, signal),
   byId: (userId: string, signal?: AbortSignal) =>
-    api.get<ProfileDto>(`/profiles/${userId}`, undefined, signal),
+    api.get<ProfileDto>(`/profiles/${encodeURIComponent(userId)}`, undefined, signal),
   update: (displayName: string, bio: string | null) =>
     api.put<void>('/profiles/me', { displayName, bio }),
 };

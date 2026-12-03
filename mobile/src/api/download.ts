@@ -17,7 +17,16 @@ import { readToken } from '../auth/token-storage';
  * which is how a user actually gets at it (there is no "Downloads" folder to open on iOS).
  * On web it becomes an object URL and a synthetic anchor click.
  */
-export async function downloadAsset(url: string, fileName: string): Promise<void> {
+/** The name comes from the server, so it must not be able to reach outside the downloads
+ *  folder (`../`) or carry characters the file system rejects. */
+function safeFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const cleaned = base.replace(/[\u0000-\u001f<>:"|?*]/g, '_').replace(/^\.+/, '').trim();
+  return cleaned || 'download';
+}
+
+export async function downloadAsset(url: string, serverFileName: string): Promise<void> {
+  const fileName = safeFileName(serverFileName);
   const token = await readToken();
   const headers: Record<string, string> = { 'X-Client-Type': 'native' };
   if (token) headers.Authorization = `Bearer ${token}`;
