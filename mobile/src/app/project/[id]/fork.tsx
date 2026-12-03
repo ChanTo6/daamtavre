@@ -2,25 +2,29 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { projects as projectsApi } from '../../../api/endpoints';
-import { DERIVATION_TYPE_LABELS, DerivationType } from '../../../api/types';
+import { DerivationType } from '../../../api/types';
 import { RequireAuth } from '../../../components/require-auth';
 import { useToast } from '../../../components/toast';
 import { Button, Card, Chip, Field, Heading, Muted, Screen } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
 import { fontSize, spacing, type Palette } from '../../../theme/theme';
 import { useThemedStyles } from '../../../theme/theme-context';
+import { useT } from '../../../i18n/i18n-context';
+import { DERIVATION_TYPE_LABELS } from '../../../i18n/labels';
 
 const DERIVATION_TYPES = [DerivationType.Continuation, DerivationType.Collaboration];
 
 export default function ForkScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to fork this project.">
+    <RequireAuth message={t('fork.signInRequired')}>
       <Fork />
     </RequireAuth>
   );
 }
 
 function Fork() {
+  const t = useT();
   const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
@@ -37,7 +41,7 @@ function Fork() {
 
   const submit = () => {
     if (!title.trim()) {
-      setError('Give your version a title.');
+      setError(t('create.missingTitle'));
       return;
     }
 
@@ -50,7 +54,7 @@ function Fork() {
         derivationType,
       })
       .then((fork) => {
-        toast.show('Forked — the approved files were copied across.', 'success');
+        toast.show(t('fork.done'), 'success');
         router.replace(`/project/${fork.id}`);
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -60,40 +64,38 @@ function Fork() {
   return (
     <Screen scroll>
       <Card>
-        <Heading>Fork this project</Heading>
+        <Heading>{t('screens.forkProject')}</Heading>
         {source.data ? (
           <Muted>
-            You&apos;re continuing &ldquo;{source.data.title}&rdquo; by{' '}
-            {source.data.ownerDisplayName}. Their approved files are copied into your fork and the
-            original credit is kept.
+            {t('fork.intro', { title: source.data.title, owner: source.data.ownerDisplayName })}
           </Muted>
         ) : null}
 
         <View style={{ height: spacing.lg }} />
 
         <Field
-          label="Your title *"
+          label={`${t('fork.yourTitle')} *`}
           value={title}
           onChangeText={setTitle}
           maxLength={150}
-          placeholder="What are you calling your version?"
+          placeholder={t('fork.titlePlaceholder')}
         />
 
         <Field
-          label="Description"
+          label={t('create.description')}
           value={description}
           onChangeText={setDescription}
           maxLength={5000}
           multiline
-          placeholder="What are you adding or changing?"
+          placeholder={t('fork.descriptionPlaceholder')}
         />
 
-        <Text style={styles.label}>How are you building on it? *</Text>
+        <Text style={styles.label}>{t('fork.how')} *</Text>
         <View style={styles.chipRow}>
           {DERIVATION_TYPES.map((type) => (
             <Chip
               key={type}
-              label={DERIVATION_TYPE_LABELS[type]}
+              label={t(DERIVATION_TYPE_LABELS[type])}
               tone={derivationType === type ? 'accent' : 'neutral'}
               selected={derivationType === type}
               onPress={() => setDerivationType(type)}
@@ -103,7 +105,7 @@ function Fork() {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button label="Create my fork" onPress={submit} busy={busy} />
+        <Button label={t('fork.submit')} onPress={submit} busy={busy} />
       </Card>
     </Screen>
   );

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { moderation } from '../api/endpoints';
-import { REPORT_REASON_LABELS, ReportReason, ReportTargetType } from '../api/types';
+import { ReportReason, ReportTargetType } from '../api/types';
 import { messageOf } from '../hooks/use-async';
 import { radius, spacing, type Palette } from '../theme/theme';
 import { useThemedStyles } from '../theme/theme-context';
 import { useToast } from './toast';
 import { Button, Chip, Field, Heading, Muted } from './ui';
+import { useT } from '../i18n/i18n-context';
+import { REPORT_REASON_LABELS } from '../i18n/labels';
 
 const REASONS = [
   ReportReason.Spam,
@@ -37,6 +39,7 @@ export function ReportDialog({
   onClose: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const toast = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
@@ -52,7 +55,7 @@ export function ReportDialog({
 
   const submit = () => {
     if (reason === null) {
-      setError('Pick a reason.');
+      setError(t('report.pickReason'));
       return;
     }
 
@@ -61,7 +64,7 @@ export function ReportDialog({
     moderation
       .report({ targetType, targetId, reason, details: details.trim() || null })
       .then(() => {
-        toast.show('Reported. Thanks — a moderator will look at it.', 'success');
+        toast.show(t('report.sent'), 'success');
         close();
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -74,14 +77,14 @@ export function ReportDialog({
         {/* Stops a tap inside the sheet from closing it via the backdrop handler. */}
         <Pressable style={styles.sheet} onPress={() => {}}>
           <ScrollView keyboardShouldPersistTaps="handled">
-            <Heading level={2}>Report content</Heading>
+            <Heading level={2}>{t('report.title')}</Heading>
             <Muted>{targetLabel}</Muted>
 
             <View style={styles.reasons}>
               {REASONS.map((value) => (
                 <Chip
                   key={value}
-                  label={REPORT_REASON_LABELS[value]}
+                  label={t(REPORT_REASON_LABELS[value])}
                   tone={reason === value ? 'accent' : 'neutral'}
                   selected={reason === value}
                   onPress={() => setReason(value)}
@@ -90,18 +93,18 @@ export function ReportDialog({
             </View>
 
             <Field
-              label="Anything else we should know?"
+              label={t('report.details')}
               value={details}
               onChangeText={setDetails}
               multiline
               maxLength={1000}
-              placeholder="Optional"
+              placeholder={t('common.optional')}
               error={error}
             />
 
-            <Button label="Send report" onPress={submit} busy={busy} />
+            <Button label={t('report.submit')} onPress={submit} busy={busy} />
             <View style={{ height: spacing.sm }} />
-            <Button label="Cancel" variant="ghost" onPress={close} />
+            <Button label={t('common.cancel')} variant="ghost" onPress={close} />
           </ScrollView>
         </Pressable>
       </Pressable>

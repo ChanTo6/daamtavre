@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import { useT } from '../../i18n/i18n-context';
 import { useNotifications } from '../../notifications/notifications-context';
 import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
@@ -27,12 +28,13 @@ function HeaderActions() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { unread } = useNotifications();
+  const t = useT();
 
   return (
     <View style={styles.headerActions}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Search"
+        accessibilityLabel={t('screens.search')}
         onPress={() => router.push('/search')}
         hitSlop={8}
       >
@@ -42,7 +44,7 @@ function HeaderActions() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          unread > 0 ? `Collaboration requests, ${unread} unread` : 'Collaboration requests'
+          unread > 0 ? t('tabs.requestsUnread', { count: unread }) : t('screens.requests')
         }
         onPress={() => router.push('/collaboration')}
         hitSlop={8}
@@ -60,6 +62,7 @@ function HeaderActions() {
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const t = useT();
 
   return (
     <Tabs
@@ -77,35 +80,35 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Discover',
+          title: t('tabs.discover'),
           tabBarIcon: (props) => <TabIcon name="compass-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="community"
         options={{
-          title: 'Community',
+          title: t('tabs.community'),
           tabBarIcon: (props) => <TabIcon name="flame-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="projects"
         options={{
-          title: 'Projects',
+          title: t('tabs.projects'),
           tabBarIcon: (props) => <TabIcon name="musical-notes-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="uploads"
         options={{
-          title: 'Uploads',
+          title: t('tabs.uploads'),
           tabBarIcon: (props) => <TabIcon name="cloud-upload-outline" {...props} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('tabs.profile'),
           tabBarIcon: (props) => <TabIcon name="person-outline" {...props} />,
         }}
       />

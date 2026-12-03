@@ -47,37 +47,6 @@ export enum DerivationType {
   Collaboration = 1,
 }
 
-export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
-  [ProjectType.LyricsOnly]: 'Lyrics only',
-  [ProjectType.BeatOnly]: 'Beat only',
-  [ProjectType.PartialBoth]: 'Lyrics + beat',
-};
-
-export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  [ProjectStatus.Open]: 'Open',
-  [ProjectStatus.InProgress]: 'In progress',
-  [ProjectStatus.Completed]: 'Completed',
-  [ProjectStatus.Closed]: 'Closed',
-};
-
-export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
-  [AssetType.Lyrics]: 'Text',
-  [AssetType.Beat]: 'Beat',
-  [AssetType.FullTrack]: 'Audio',
-  [AssetType.Other]: 'Other',
-};
-
-export const ASSET_UPLOAD_STATUS_LABELS: Record<AssetUploadStatus, string> = {
-  [AssetUploadStatus.Scanning]: 'Scanning',
-  [AssetUploadStatus.Approved]: 'Approved',
-  [AssetUploadStatus.Rejected]: 'Rejected',
-};
-
-export const DERIVATION_TYPE_LABELS: Record<DerivationType, string> = {
-  [DerivationType.Continuation]: 'Continuation',
-  [DerivationType.Collaboration]: 'Collaboration',
-};
-
 /**
  * Kept in sync with the server's AssetTypeRules. Only Lyrics ("Text") and FullTrack
  * ("Audio") are uploadable; the server rejects the other two outright.
@@ -108,6 +77,13 @@ export interface AuthResponse {
   userId: string;
   email: string;
   displayName: string;
+  emailConfirmed: boolean;
+  twoFactorEnabled: boolean;
+  isModerator: boolean;
+  /** Password was right but the account has 2FA on: no tokens yet. Finish with
+   *  /auth/login/2fa, sending twoFactorToken and a code. */
+  requiresTwoFactor: boolean;
+  twoFactorToken?: string | null;
   /** Only sent to native clients (X-Client-Type: native); browsers get an HttpOnly cookie. */
   accessToken?: string | null;
   /** Also native-only; redeemed at /account/refresh when the access token expires. */
@@ -128,16 +104,6 @@ export enum ReportReason {
   Copyright = 5,
   Other = 6,
 }
-
-export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
-  [ReportReason.Spam]: 'Spam',
-  [ReportReason.Harassment]: 'Harassment or bullying',
-  [ReportReason.HateSpeech]: 'Hate speech',
-  [ReportReason.SexualContent]: 'Sexual content',
-  [ReportReason.Violence]: 'Violence',
-  [ReportReason.Copyright]: 'Copyright - I hold the rights to this',
-  [ReportReason.Other]: 'Something else',
-};
 
 export interface BlockedUserDto {
   userId: string;
@@ -293,4 +259,42 @@ export interface AssetStatusChangedEvent {
   projectId: number;
   uploadStatus: AssetUploadStatus;
   rejectionReason: string | null;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+export interface TwoFactorSetup {
+  /** Base32 key, grouped for typing by hand. */
+  sharedKey: string;
+  /** otpauth:// link that authenticator apps open directly. */
+  authenticatorUri: string;
+}
+
+export interface TwoFactorRecoveryCodes {
+  recoveryCodes: string[];
+}
+
+export enum ReportStatus {
+  Pending = 0,
+  Actioned = 1,
+  Dismissed = 2,
+}
+
+export interface ContentReportDto {
+  id: number;
+  targetType: ReportTargetType;
+  targetId: number;
+  reporterId: string;
+  reporterDisplayName: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+  resolutionNote: string | null;
+  targetSummary: string | null;
+  targetExists: boolean;
 }

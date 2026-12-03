@@ -5,6 +5,7 @@ import { account } from '../api/endpoints';
 import { useToast } from '../components/toast';
 import { Button, Card, Field, Heading, Muted, Screen } from '../components/ui';
 import { messageOf } from '../hooks/use-async';
+import { useT } from '../i18n/i18n-context';
 import { spacing } from '../theme/theme';
 
 /**
@@ -17,6 +18,7 @@ import { spacing } from '../theme/theme';
 export default function ResetPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string; token?: string }>();
   const toast = useToast();
+  const t = useT();
 
   const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
@@ -27,11 +29,11 @@ export default function ResetPasswordScreen() {
 
   const submit = () => {
     if (!token) {
-      setError('This reset link is incomplete. Request a new one.');
+      setError(t('reset.incomplete'));
       return;
     }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+      setError(t('password.tooShort'));
       return;
     }
 
@@ -40,7 +42,7 @@ export default function ResetPasswordScreen() {
     account
       .resetPassword(email.trim(), token, password)
       .then(() => {
-        toast.show('Password changed. Sign in with your new one.', 'success');
+        toast.show(t('reset.done'), 'success');
         router.replace('/login');
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -50,20 +52,17 @@ export default function ResetPasswordScreen() {
   return (
     <Screen scroll>
       <Card>
-        <Heading>Choose a new password</Heading>
+        <Heading>{t('reset.title')}</Heading>
 
         {token ? null : (
           <>
-            <Muted>
-              This screen needs the link from your email — open it there rather than typing the
-              address by hand.
-            </Muted>
+            <Muted>{t('reset.needsLink')}</Muted>
             <View style={{ height: spacing.md }} />
           </>
         )}
 
         <Field
-          label="Email"
+          label={t('common.email')}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -72,17 +71,22 @@ export default function ResetPasswordScreen() {
         />
 
         <Field
-          label="New password"
+          label={t('security.newPassword')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="new-password"
           textContentType="newPassword"
-          hint="At least 8 characters."
+          hint={t('password.hint')}
           error={error}
         />
 
-        <Button label="Change password" onPress={submit} busy={busy} disabled={!token} />
+        <Button
+          label={t('security.changePassword')}
+          onPress={submit}
+          busy={busy}
+          disabled={!token}
+        />
       </Card>
     </Screen>
   );

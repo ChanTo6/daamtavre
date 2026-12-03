@@ -33,6 +33,11 @@
               "scheme": "https",
               "host": "REPLACE_WITH_YOUR_DOMAIN",
               "pathPrefix": "/reset-password"
+            },
+            {
+              "scheme": "https",
+              "host": "REPLACE_WITH_YOUR_DOMAIN",
+              "pathPrefix": "/confirm-email"
             }
           ],
           "category": [

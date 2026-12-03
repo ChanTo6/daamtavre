@@ -2,13 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { projects as projectsApi } from '../../../api/endpoints';
-import {
-  PROJECT_STATUS_LABELS,
-  PROJECT_TYPE_LABELS,
-  ProjectStatus,
-  ProjectType,
-  type MusicProjectDetailDto,
-} from '../../../api/types';
+import { ProjectStatus, ProjectType, type MusicProjectDetailDto } from '../../../api/types';
 import { RequireAuth } from '../../../components/require-auth';
 import { useToast } from '../../../components/toast';
 import {
@@ -25,6 +19,8 @@ import {
 import { messageOf, useAsync } from '../../../hooks/use-async';
 import { fontSize, spacing, type Palette } from '../../../theme/theme';
 import { useTheme, useThemedStyles } from '../../../theme/theme-context';
+import { useT } from '../../../i18n/i18n-context';
+import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../../../i18n/labels';
 
 const PROJECT_TYPES = [ProjectType.LyricsOnly, ProjectType.BeatOnly, ProjectType.PartialBoth];
 const PROJECT_STATUSES = [
@@ -35,8 +31,9 @@ const PROJECT_STATUSES = [
 ];
 
 export default function EditProjectScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to edit this project.">
+    <RequireAuth message={t('editProject.signInRequired')}>
       <EditProject />
     </RequireAuth>
   );
@@ -44,6 +41,7 @@ export default function EditProjectScreen() {
 
 /** The mobile equivalent of the inline edit form on the web app's project detail page. */
 function EditProject() {
+  const t = useT();
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
 
@@ -62,7 +60,7 @@ function EditProject() {
   if (!data) {
     return (
       <Screen>
-        <ErrorState message={error ?? 'Project not found.'} onRetry={reload} />
+        <ErrorState message={error ?? t('errors.notFound')} onRetry={reload} />
       </Screen>
     );
   }
@@ -72,6 +70,7 @@ function EditProject() {
 }
 
 function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
+  const t = useT();
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const toast = useToast();
@@ -87,7 +86,7 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
 
   const submit = () => {
     if (!title.trim()) {
-      setError('Title is required.');
+      setError(t('create.missingTitle'));
       return;
     }
 
@@ -103,7 +102,7 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
         isOpenForRemix,
       })
       .then(() => {
-        toast.show('Project updated.', 'success');
+        toast.show(t('editProject.saved'), 'success');
         router.back();
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -113,26 +112,31 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
   return (
     <Screen scroll>
       <Card>
-        <Heading>Edit project</Heading>
-
-        <Field label="Title *" value={title} onChangeText={setTitle} maxLength={150} />
+        <Heading>{t('screens.editProject')}</Heading>
 
         <Field
-          label="Description"
+          label={`${t('create.title')} *`}
+          value={title}
+          onChangeText={setTitle}
+          maxLength={150}
+        />
+
+        <Field
+          label={t('create.description')}
           value={description}
           onChangeText={setDescription}
           maxLength={5000}
           multiline
         />
 
-        <Field label="Genre" value={genre} onChangeText={setGenre} maxLength={50} />
+        <Field label={t('create.genre')} value={genre} onChangeText={setGenre} maxLength={50} />
 
-        <Text style={styles.label}>Project type *</Text>
+        <Text style={styles.label}>{t('create.projectType')} *</Text>
         <View style={styles.chipRow}>
           {PROJECT_TYPES.map((type) => (
             <Chip
               key={type}
-              label={PROJECT_TYPE_LABELS[type]}
+              label={t(PROJECT_TYPE_LABELS[type])}
               tone={projectType === type ? 'accent' : 'neutral'}
               selected={projectType === type}
               onPress={() => setProjectType(type)}
@@ -140,12 +144,12 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
           ))}
         </View>
 
-        <Text style={styles.label}>Status *</Text>
+        <Text style={styles.label}>{t('editProject.status')} *</Text>
         <View style={styles.chipRow}>
           {PROJECT_STATUSES.map((value) => (
             <Chip
               key={value}
-              label={PROJECT_STATUS_LABELS[value]}
+              label={t(PROJECT_STATUS_LABELS[value])}
               tone={status === value ? 'accent' : 'neutral'}
               selected={status === value}
               onPress={() => setStatus(value)}
@@ -155,8 +159,8 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.switchLabel}>Open for remix</Text>
-            <Muted>Lets others fork this and build on it once published.</Muted>
+            <Text style={styles.switchLabel}>{t('search.openForRemix')}</Text>
+            <Muted>{t('create.openForRemixHint')}</Muted>
           </View>
           <Switch
             value={isOpenForRemix}
@@ -168,7 +172,7 @@ function EditProjectForm({ project }: { project: MusicProjectDetailDto }) {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button label="Save changes" onPress={submit} busy={busy} />
+        <Button label={t('common.save')} onPress={submit} busy={busy} />
       </Card>
     </Screen>
   );

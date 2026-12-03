@@ -2,25 +2,29 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { projects as projectsApi } from '../../api/endpoints';
-import { PROJECT_TYPE_LABELS, ProjectType } from '../../api/types';
+import { ProjectType } from '../../api/types';
 import { RequireAuth } from '../../components/require-auth';
 import { useToast } from '../../components/toast';
 import { Button, Card, Chip, Field, Heading, Muted, Screen } from '../../components/ui';
 import { messageOf } from '../../hooks/use-async';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
+import { useT } from '../../i18n/i18n-context';
+import { PROJECT_TYPE_LABELS } from '../../i18n/labels';
 
 const PROJECT_TYPES = [ProjectType.LyricsOnly, ProjectType.BeatOnly, ProjectType.PartialBoth];
 
 export default function CreateProjectScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to start a project.">
+    <RequireAuth message={t('create.signInRequired')}>
       <CreateProject />
     </RequireAuth>
   );
 }
 
 function CreateProject() {
+  const t = useT();
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const toast = useToast();
@@ -34,7 +38,7 @@ function CreateProject() {
 
   const submit = () => {
     if (!title.trim()) {
-      setError('Give your project a title.');
+      setError(t('create.missingTitle'));
       return;
     }
 
@@ -49,7 +53,7 @@ function CreateProject() {
         isOpenForRemix,
       })
       .then((created) => {
-        toast.show('Project created — it starts as a draft.', 'success');
+        toast.show(t('create.created'), 'success');
         router.replace(`/project/${created.id}`);
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -59,39 +63,39 @@ function CreateProject() {
   return (
     <Screen scroll>
       <Card>
-        <Heading>New project</Heading>
+        <Heading>{t('screens.createProject')}</Heading>
 
         <Field
-          label="Title *"
+          label={`${t('create.title')} *`}
           value={title}
           onChangeText={setTitle}
           maxLength={150}
-          placeholder="What are you working on?"
+          placeholder={t('create.titlePlaceholder')}
         />
 
         <Field
-          label="Description"
+          label={t('create.description')}
           value={description}
           onChangeText={setDescription}
           maxLength={5000}
           multiline
-          placeholder="What's done, and what still needs finishing?"
+          placeholder={t('create.descriptionPlaceholder')}
         />
 
         <Field
-          label="Genre"
+          label={t('create.genre')}
           value={genre}
           onChangeText={setGenre}
           maxLength={50}
-          placeholder="Hip-hop, ambient, folk…"
+          placeholder={t('create.genrePlaceholder')}
         />
 
-        <Text style={styles.label}>Project type *</Text>
+        <Text style={styles.label}>{t('create.projectType')} *</Text>
         <View style={styles.chipRow}>
           {PROJECT_TYPES.map((type) => (
             <Chip
               key={type}
-              label={PROJECT_TYPE_LABELS[type]}
+              label={t(PROJECT_TYPE_LABELS[type])}
               tone={projectType === type ? 'accent' : 'neutral'}
               selected={projectType === type}
               onPress={() => setProjectType(type)}
@@ -101,8 +105,8 @@ function CreateProject() {
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.switchLabel}>Open for remix</Text>
-            <Muted>Lets others fork this and build on it once you publish.</Muted>
+            <Text style={styles.switchLabel}>{t('search.openForRemix')}</Text>
+            <Muted>{t('create.openForRemixHint')}</Muted>
           </View>
           <Switch
             value={isOpenForRemix}
@@ -114,7 +118,7 @@ function CreateProject() {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button label="Create project" onPress={submit} busy={busy} />
+        <Button label={t('create.submit')} onPress={submit} busy={busy} />
         <View style={{ height: spacing.sm }} />
         <Muted>
           New projects start as drafts — only you and your collaborators can see them until you

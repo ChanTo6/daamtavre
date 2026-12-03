@@ -45,7 +45,12 @@ function resolveApiOrigin(): string {
 
   // A tunnel host serves only Metro, not the API, so falling back to it would point the app
   // at a machine that isn't running the API. Only reuse a plain LAN/loopback host.
-  if (host && host !== 'localhost' && !host.endsWith('.exp.direct') && !host.endsWith('.ngrok.io')) {
+  if (
+    host &&
+    host !== 'localhost' &&
+    !host.endsWith('.exp.direct') &&
+    !host.endsWith('.ngrok.io')
+  ) {
     return `http://${host}:${API_PORT}`;
   }
 

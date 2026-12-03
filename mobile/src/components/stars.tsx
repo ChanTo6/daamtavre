@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontSize } from '../theme/theme';
 import { useTheme } from '../theme/theme-context';
+import { useT } from '../i18n/i18n-context';
 
 /**
  * Read-only when `onRate` is omitted. Half stars aren't represented - the API stores whole
@@ -18,6 +19,7 @@ export function Stars({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const t = useT();
   const filledCount = Math.round(rating);
 
   return (
@@ -42,7 +44,7 @@ export function Stars({
             key={score}
             accessibilityRole="radio"
             accessibilityState={{ selected: score <= filledCount, disabled }}
-            accessibilityLabel={`Rate ${score} out of 5`}
+            accessibilityLabel={t('rating.rateN', { score })}
             disabled={disabled}
             onPress={() => onRate(score)}
             hitSlop={6}

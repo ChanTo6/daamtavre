@@ -4,7 +4,6 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { uploadWithProgress } from '../api/client';
 import {
   ASSET_TYPE_EXTENSIONS,
-  ASSET_TYPE_LABELS,
   ASSET_TYPE_MIME,
   AssetType,
   UPLOADABLE_ASSET_TYPES,
@@ -15,6 +14,8 @@ import { useThemedStyles } from '../theme/theme-context';
 import { extensionOf, formatSize } from './format';
 import { useToast } from './toast';
 import { Button, Card, Chip, Field, Heading } from './ui';
+import { useT } from '../i18n/i18n-context';
+import { ASSET_TYPE_LABELS } from '../i18n/labels';
 
 interface PickedFile {
   uri: string;
@@ -33,6 +34,7 @@ export function AssetUploader({
   onUploaded: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const toast = useToast();
   const [assetType, setAssetType] = useState<AssetType>(AssetType.Lyrics);
   const [picked, setPicked] = useState<PickedFile | null>(null);
@@ -60,7 +62,7 @@ export function AssetUploader({
     // 50MB before being told the extension was wrong.
     if (!allowedExtensions.includes(extension)) {
       setPicked(null);
-      setError(`Unsupported file type. Allowed: ${allowedExtensions.join(', ')}`);
+      setError(t('upload.unsupported', { allowed: allowedExtensions.join(', ') }));
       return;
     }
 
@@ -88,7 +90,7 @@ export function AssetUploader({
       // as the server's generic "A file must be provided" rather than something actionable.
       if (!picked.file) {
         setUploading(false);
-        setError("This browser didn't hand back the file. Pick it again.");
+        setError(t('upload.noFile'));
         return;
       }
       form.append('file', picked.file);
@@ -107,11 +109,11 @@ export function AssetUploader({
       setPicked(null);
       setNotes('');
       setProgress(0);
-      toast.show('Upload complete — scanning in progress…', 'info');
+      toast.show(t('upload.done'), 'info');
       onUploaded();
     } catch (caught) {
       setError(messageOf(caught));
-      toast.show('Upload failed.', 'error');
+      toast.show(t('upload.failed'), 'error');
     } finally {
       setUploading(false);
     }
@@ -119,13 +121,13 @@ export function AssetUploader({
 
   return (
     <Card>
-      <Heading level={3}>Add a file</Heading>
+      <Heading level={3}>{t('upload.title')}</Heading>
 
       <View style={styles.typeRow}>
         {UPLOADABLE_ASSET_TYPES.map((type) => (
           <Chip
             key={type}
-            label={ASSET_TYPE_LABELS[type]}
+            label={t(ASSET_TYPE_LABELS[type])}
             tone={assetType === type ? 'accent' : 'neutral'}
             selected={assetType === type}
             onPress={() => {
@@ -140,7 +142,7 @@ export function AssetUploader({
       <Text style={styles.hint}>Allowed: {allowedExtensions.join(', ')}</Text>
 
       <Button
-        label={picked ? `Selected: ${picked.name}` : 'Choose a file'}
+        label={picked ? t('upload.selected', { name: picked.name }) : t('upload.choose')}
         variant="secondary"
         onPress={() => void pick()}
         disabled={uploading}
@@ -151,12 +153,12 @@ export function AssetUploader({
       <View style={{ height: spacing.md }} />
 
       <Field
-        label="Notes (optional)"
+        label={t('upload.notes')}
         value={notes}
         onChangeText={setNotes}
         maxLength={500}
         multiline
-        placeholder="What is this file, and what still needs doing?"
+        placeholder={t('upload.notesPlaceholder')}
         error={error}
       />
 
@@ -167,7 +169,7 @@ export function AssetUploader({
       ) : null}
 
       <Button
-        label={uploading ? `Uploading ${progress}%` : 'Upload'}
+        label={uploading ? t('upload.progress', { progress }) : t('upload.submit')}
         onPress={() => void upload()}
         disabled={!picked}
         busy={uploading && progress === 100}

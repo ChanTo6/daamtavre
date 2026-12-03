@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { uploads as uploadsApi } from '../../api/endpoints';
-import { ASSET_TYPE_LABELS, AssetUploadStatus, type MyUploadDto } from '../../api/types';
+import { AssetUploadStatus, type MyUploadDto } from '../../api/types';
 import { formatRelative, formatSize } from '../../components/format';
 import { RequireAuth } from '../../components/require-auth';
 import {
@@ -15,13 +15,16 @@ import {
   Screen,
 } from '../../components/ui';
 import { usePagedList } from '../../hooks/use-paged-list';
+import { useT } from '../../i18n/i18n-context';
+import { ASSET_TYPE_LABELS } from '../../i18n/labels';
 import { useAssetStatusEvents, useRealtime } from '../../realtime/realtime-context';
 import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
 export default function UploadsScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to track the files you've uploaded and their scan status.">
+    <RequireAuth message={t('uploads.signInRequired')}>
       <MyUploads />
     </RequireAuth>
   );
@@ -30,6 +33,7 @@ export default function UploadsScreen() {
 function MyUploads() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const t = useT();
   const list = usePagedList(
     useCallback((page: number, signal: AbortSignal) => uploadsApi.mine(page, signal), []),
   );
@@ -60,9 +64,7 @@ function MyUploads() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           connectionState === 'connected' ? null : (
-            <Muted style={styles.offlineNote}>
-              Live scan updates are paused — pull down to refresh.
-            </Muted>
+            <Muted style={styles.offlineNote}>{t('uploads.offline')}</Muted>
           )
         }
         ListEmptyComponent={
@@ -71,10 +73,7 @@ function MyUploads() {
           ) : list.error ? (
             <ErrorState message={list.error} onRetry={list.refresh} />
           ) : (
-            <EmptyState
-              title="No uploads yet"
-              body="Files you add to a project show up here with their scan status."
-            />
+            <EmptyState title={t('uploads.emptyTitle')} body={t('uploads.emptyBody')} />
           )
         }
       />
@@ -84,6 +83,7 @@ function MyUploads() {
 
 function UploadRow({ upload }: { upload: MyUploadDto }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const status = upload.uploadStatus;
 
   return (
@@ -96,10 +96,10 @@ function UploadRow({ upload }: { upload: MyUploadDto }) {
           <Chip
             label={
               status === AssetUploadStatus.Scanning
-                ? 'Scanning…'
+                ? `${t('enum.uploadStatus.scanning')}…`
                 : status === AssetUploadStatus.Approved
-                  ? 'Approved'
-                  : 'Rejected'
+                  ? t('enum.uploadStatus.approved')
+                  : t('enum.uploadStatus.rejected')
             }
             tone={
               status === AssetUploadStatus.Scanning
@@ -112,7 +112,7 @@ function UploadRow({ upload }: { upload: MyUploadDto }) {
         </View>
 
         <Text style={styles.meta}>
-          {upload.projectTitle} · {ASSET_TYPE_LABELS[upload.assetType]} ·{' '}
+          {upload.projectTitle} · {t(ASSET_TYPE_LABELS[upload.assetType])} ·{' '}
           {formatSize(upload.fileSizeBytes)} · {formatRelative(upload.uploadedAt)}
         </Text>
 

@@ -5,43 +5,45 @@ import { useThemedStyles } from '../theme/theme-context';
 import { formatDate } from './format';
 import { ProjectCard } from './project-card';
 import { Heading, Muted } from './ui';
+import { useT } from '../i18n/i18n-context';
 
 /** Shared by the "my profile" tab and the public `/profile/[userId]` route. */
 export function ProfileBody({ profile }: { profile: ProfileDto }) {
+  const t = useT();
   const styles = useThemedStyles(createStyles);
   const { stats } = profile;
 
   return (
     <View>
       <Heading>{profile.displayName}</Heading>
-      <Muted>Member since {formatDate(profile.memberSince)}</Muted>
+      <Muted>{t('profile.memberSince', { date: formatDate(profile.memberSince) })}</Muted>
       {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
       <View style={styles.statsGrid}>
-        <Stat label="Projects" value={stats.projectsOwned} />
-        <Stat label="Published" value={stats.projectsPublished} />
-        <Stat label="Collaborations" value={stats.collaborationsCount} />
-        <Stat label="Forks received" value={stats.forksReceived} />
+        <Stat label={t('tabs.projects')} value={stats.projectsOwned} />
+        <Stat label={t('projects.published')} value={stats.projectsPublished} />
+        <Stat label={t('profile.collaborations')} value={stats.collaborationsCount} />
+        <Stat label={t('profile.forksReceived')} value={stats.forksReceived} />
         <Stat
-          label="Avg. rating"
+          label={t('profile.avgRating')}
           value={
             stats.averageRatingReceived === null ? '—' : stats.averageRatingReceived.toFixed(1)
           }
         />
       </View>
 
-      <Heading level={2}>Projects</Heading>
+      <Heading level={2}>{t('tabs.projects')}</Heading>
       {profile.projects.length === 0 ? (
-        <Muted>Nothing here yet.</Muted>
+        <Muted>{t('profile.nothingYet')}</Muted>
       ) : (
         profile.projects.map((project) => <ProjectCard key={project.id} project={project} />)
       )}
 
       <View style={{ height: spacing.lg }} />
 
-      <Heading level={2}>Collaborations</Heading>
+      <Heading level={2}>{t('profile.collaborations')}</Heading>
       {profile.collaborations.length === 0 ? (
-        <Muted>No accepted collaborations yet.</Muted>
+        <Muted>{t('profile.noCollaborations')}</Muted>
       ) : (
         profile.collaborations.map((project) => <ProjectCard key={project.id} project={project} />)
       )}

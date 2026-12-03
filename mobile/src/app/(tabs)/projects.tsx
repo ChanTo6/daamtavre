@@ -4,12 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { dashboard, projects as projectsApi } from '../../api/endpoints';
 import type { DashboardSummaryDto, ProjectStatus, ProjectType } from '../../api/types';
 import { useAuth } from '../../auth/auth-context';
+import { EmailConfirmationBanner } from '../../components/email-confirmation-banner';
 import { FilterBar } from '../../components/filter-bar';
 import { ProjectList } from '../../components/project-list';
 import { Button, Chip, Screen } from '../../components/ui';
 import { useDebounced } from '../../hooks/use-debounced';
 import { usePagedList } from '../../hooks/use-paged-list';
 import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus';
+import { useT } from '../../i18n/i18n-context';
 import { fontSize, radius, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
 
@@ -23,6 +25,7 @@ export default function ProjectsScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { user } = useAuth();
+  const t = useT();
 
   const [mineOnly, setMineOnly] = useState(false);
   const [search, setSearch] = useState('');
@@ -81,28 +84,28 @@ export default function ProjectsScreen() {
         {...list}
         onRefresh={list.refresh}
         onEndReached={list.loadMore}
-        emptyTitle={scopedToMe ? 'No projects yet' : 'Nothing here'}
-        emptyBody={
-          scopedToMe
-            ? 'Start something and let the community finish it.'
-            : 'Try clearing the filters, or be the first to publish something.'
-        }
+        emptyTitle={scopedToMe ? t('projects.mineEmpty') : t('projects.empty')}
+        emptyBody={scopedToMe ? t('projects.mineEmptyBody') : t('projects.emptyBody')}
         header={
           <View style={{ gap: spacing.md }}>
+            <EmailConfirmationBanner />
             {user ? (
-              <Button label="+ New project" onPress={() => router.push('/project/create')} />
+              <Button
+                label={`+ ${t('screens.createProject')}`}
+                onPress={() => router.push('/project/create')}
+              />
             ) : null}
 
             {user ? (
               <View style={styles.toggleRow}>
                 <Chip
-                  label="All projects"
+                  label={t('projects.all')}
                   tone={!mineOnly ? 'accent' : 'neutral'}
                   selected={!mineOnly}
                   onPress={() => setMineOnly(false)}
                 />
                 <Chip
-                  label="Only mine"
+                  label={t('projects.mine')}
                   tone={mineOnly ? 'accent' : 'neutral'}
                   selected={mineOnly}
                   onPress={() => setMineOnly(true)}
@@ -112,9 +115,17 @@ export default function ProjectsScreen() {
 
             {scopedToMe && summary ? (
               <View style={styles.statsRow}>
-                <Stat label="Total" value={summary.totalProjects} />
-                <Stat label="Published" value={summary.publishedCount} tone={colors.success} />
-                <Stat label="Drafts" value={summary.draftCount} tone={colors.warning} />
+                <Stat label={t('projects.total')} value={summary.totalProjects} />
+                <Stat
+                  label={t('projects.published')}
+                  value={summary.publishedCount}
+                  tone={colors.success}
+                />
+                <Stat
+                  label={t('projects.drafts')}
+                  value={summary.draftCount}
+                  tone={colors.warning}
+                />
               </View>
             ) : null}
 

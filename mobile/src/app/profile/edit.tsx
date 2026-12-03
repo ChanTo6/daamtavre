@@ -10,16 +10,19 @@ import { Button, Card, ErrorState, Field, Heading, Loading, Screen } from '../..
 import { messageOf, useAsync } from '../../hooks/use-async';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useThemedStyles } from '../../theme/theme-context';
+import { useT } from '../../i18n/i18n-context';
 
 export default function EditProfileScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to edit your profile.">
+    <RequireAuth message={t('editProfile.signInRequired')}>
       <EditProfile />
     </RequireAuth>
   );
 }
 
 function EditProfile() {
+  const t = useT();
   const { data, loading, error, reload } = useAsync(
     useCallback((signal: AbortSignal) => profiles.me(signal), []),
   );
@@ -35,7 +38,7 @@ function EditProfile() {
   if (!data) {
     return (
       <Screen>
-        <ErrorState message={error ?? 'Could not load your profile.'} onRetry={reload} />
+        <ErrorState message={error ?? t('errors.generic')} onRetry={reload} />
       </Screen>
     );
   }
@@ -46,6 +49,7 @@ function EditProfile() {
 }
 
 function EditProfileForm({ profile }: { profile: ProfileDto }) {
+  const t = useT();
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const { setDisplayName: setCachedDisplayName } = useAuth();
@@ -57,7 +61,7 @@ function EditProfileForm({ profile }: { profile: ProfileDto }) {
 
   const submit = () => {
     if (!displayName.trim()) {
-      setError('Display name is required.');
+      setError(t('register.missingName'));
       return;
     }
 
@@ -69,7 +73,7 @@ function EditProfileForm({ profile }: { profile: ProfileDto }) {
         // The JWT still carries the old displayName claim until it expires, so update the
         // cached user here rather than waiting for a re-login to refresh it.
         setCachedDisplayName(displayName.trim());
-        toast.show('Profile updated.', 'success');
+        toast.show(t('editProfile.saved'), 'success');
         router.back();
       })
       .catch((caught) => setError(messageOf(caught)))
@@ -79,27 +83,27 @@ function EditProfileForm({ profile }: { profile: ProfileDto }) {
   return (
     <Screen scroll>
       <Card>
-        <Heading>Edit profile</Heading>
+        <Heading>{t('screens.editProfile')}</Heading>
 
         <Field
-          label="Display name *"
+          label={`${t('register.displayName')} *`}
           value={displayName}
           onChangeText={setDisplayName}
           maxLength={100}
         />
 
         <Field
-          label="Bio"
+          label={t('editProfile.bio')}
           value={bio}
           onChangeText={setBio}
           maxLength={1000}
           multiline
-          placeholder="What do you make? What are you looking for?"
+          placeholder={t('editProfile.bioPlaceholder')}
         />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button label="Save changes" onPress={submit} busy={busy} />
+        <Button label={t('common.save')} onPress={submit} busy={busy} />
       </Card>
     </Screen>
   );

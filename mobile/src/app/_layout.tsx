@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../auth/auth-context';
 import { ToastProvider } from '../components/toast';
+import { I18nProvider, useT } from '../i18n/i18n-context';
 import { initMonitoring, wrapRoot } from '../monitoring/sentry';
 import { NotificationsProvider } from '../notifications/notifications-context';
 import { RealtimeProvider } from '../realtime/realtime-context';
@@ -25,17 +26,19 @@ export { AppErrorBoundary as ErrorBoundary } from '../components/error-boundary'
 function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <AuthProvider>
-          <NotificationsProvider>
-            <RealtimeProvider>
-              <ToastProvider>
-                <ThemedStack />
-              </ToastProvider>
-            </RealtimeProvider>
-          </NotificationsProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <NotificationsProvider>
+              <RealtimeProvider>
+                <ToastProvider>
+                  <ThemedStack />
+                </ToastProvider>
+              </RealtimeProvider>
+            </NotificationsProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }
@@ -47,6 +50,7 @@ export default wrapRoot(RootLayout);
 /** Split out so it sits inside ThemeProvider and can read the active palette. */
 function ThemedStack() {
   const { theme, colors } = useTheme();
+  const t = useT();
 
   return (
     <>
@@ -60,21 +64,24 @@ function ThemedStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="login" options={{ title: 'Sign in' }} />
-        <Stack.Screen name="register" options={{ title: 'Create account' }} />
-        <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
-        <Stack.Screen name="reset-password" options={{ title: 'New password' }} />
-        <Stack.Screen name="search" options={{ title: 'Search' }} />
-        <Stack.Screen name="account/delete" options={{ title: 'Delete account' }} />
-        <Stack.Screen name="account/blocked" options={{ title: 'Blocked people' }} />
-        <Stack.Screen name="collaboration" options={{ title: 'Collaboration' }} />
-        <Stack.Screen name="project/[id]/index" options={{ title: 'Project' }} />
-        <Stack.Screen name="project/create" options={{ title: 'New project' }} />
-        <Stack.Screen name="project/[id]/edit" options={{ title: 'Edit project' }} />
-        <Stack.Screen name="project/[id]/fork" options={{ title: 'Fork project' }} />
-        <Stack.Screen name="project/[id]/requests" options={{ title: 'Collaboration requests' }} />
-        <Stack.Screen name="profile/[userId]" options={{ title: 'Profile' }} />
-        <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
+        <Stack.Screen name="login" options={{ title: t('screens.login') }} />
+        <Stack.Screen name="register" options={{ title: t('screens.register') }} />
+        <Stack.Screen name="forgot-password" options={{ title: t('screens.forgotPassword') }} />
+        <Stack.Screen name="reset-password" options={{ title: t('screens.resetPassword') }} />
+        <Stack.Screen name="search" options={{ title: t('screens.search') }} />
+        <Stack.Screen name="account/delete" options={{ title: t('screens.deleteAccount') }} />
+        <Stack.Screen name="account/blocked" options={{ title: t('screens.blocked') }} />
+        <Stack.Screen name="collaboration" options={{ title: t('screens.collaboration') }} />
+        <Stack.Screen name="project/[id]/index" options={{ title: t('screens.project') }} />
+        <Stack.Screen name="project/create" options={{ title: t('screens.createProject') }} />
+        <Stack.Screen name="project/[id]/edit" options={{ title: t('screens.editProject') }} />
+        <Stack.Screen name="project/[id]/fork" options={{ title: t('screens.forkProject') }} />
+        <Stack.Screen name="project/[id]/requests" options={{ title: t('screens.requests') }} />
+        <Stack.Screen name="profile/[userId]" options={{ title: t('screens.profile') }} />
+        <Stack.Screen name="profile/edit" options={{ title: t('screens.editProfile') }} />
+        <Stack.Screen name="account/security" options={{ title: t('screens.security') }} />
+        <Stack.Screen name="confirm-email" options={{ title: t('screens.confirmEmail') }} />
+        <Stack.Screen name="moderation" options={{ title: t('screens.moderation') }} />
       </Stack>
     </>
   );

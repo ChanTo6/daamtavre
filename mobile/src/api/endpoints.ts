@@ -2,6 +2,11 @@ import { api } from './client';
 import { API_BASE } from './config';
 import type {
   AuthResponse,
+  ContentReportDto,
+  ReportStatus,
+  TwoFactorRecoveryCodes,
+  TwoFactorSetup,
+  TwoFactorStatus,
   CollaborationRequestDto,
   CommentDto,
   ContributorDto,
@@ -36,8 +41,14 @@ export interface ProjectQuery {
 export const auth = {
   login: (email: string, password: string) =>
     api.post<AuthResponse>('/auth/login', { email, password }),
-  register: (email: string, password: string, displayName: string) =>
-    api.post<AuthResponse>('/auth/register', { email, password, displayName }),
+  register: (email: string, password: string, displayName: string, confirmsMinimumAge: boolean) =>
+    api.post<AuthResponse>('/auth/register', { email, password, displayName, confirmsMinimumAge }),
+  /** Second step of a sign-in on an account with 2FA: a code or a single-use recovery code. */
+  loginTwoFactor: (twoFactorToken: string, input: { code?: string; recoveryCode?: string }) =>
+    api.post<AuthResponse>('/auth/login/2fa', { twoFactorToken, ...input }),
+  /** Ends every other session and returns a fresh one for this device. */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post<AuthResponse>('/auth/change-password', { currentPassword, newPassword }),
   /** The refresh token is surrendered so the server revokes it, rather than the
    *  client merely forgetting a credential that stays valid for 30 more days. */
   logout: (refreshToken: string | null) => api.post<void>('/auth/logout', { refreshToken }),
@@ -48,6 +59,15 @@ export const account = {
   forgotPassword: (email: string) => api.post<void>('/account/forgot-password', { email }),
   resetPassword: (email: string, token: string, newPassword: string) =>
     api.post<void>('/account/reset-password', { email, token, newPassword }),
+  confirmEmail: (userId: string, token: string) =>
+    api.post<void>('/account/confirm-email', { userId, token }),
+  resendConfirmation: () => api.post<void>('/account/resend-confirmation', {}),
+  twoFactorStatus: (signal?: AbortSignal) =>
+    api.get<TwoFactorStatus>('/account/2fa', undefined, signal),
+  twoFactorSetup: () => api.post<TwoFactorSetup>('/account/2fa/setup', {}),
+  twoFactorEnable: (code: string) =>
+    api.post<TwoFactorRecoveryCodes>('/account/2fa/enable', { code }),
+  twoFactorDisable: (password: string) => api.post<void>('/account/2fa/disable', { password }),
   /** Irreversible. See the API's AccountDeletionService for exactly what is erased. */
   deleteMe: (password: string, confirmation: string) =>
     api.delete<{ message: string; projectsRemoved: number }>('/account/me', {
@@ -66,6 +86,18 @@ export const moderation = {
   blocks: (signal?: AbortSignal) => api.get<BlockedUserDto[]>('/blocks', undefined, signal),
   block: (userId: string) => api.post<void>(`/blocks/${encodeURIComponent(userId)}`, {}),
   unblock: (userId: string) => api.delete<void>(`/blocks/${encodeURIComponent(userId)}`),
+};
+
+/** Moderator-only. The server also insists the moderator has 2FA on. */
+export const admin = {
+  reports: (status: ReportStatus | null, page: number, signal?: AbortSignal) =>
+    api.get<PagedResult<ContentReportDto>>(
+      '/admin/reports',
+      { status: status ?? undefined, page, pageSize: 25 },
+      signal,
+    ),
+  resolve: (id: number, uphold: boolean, note: string | null) =>
+    api.post<void>(`/admin/reports/${id}/resolve`, { uphold, note }),
 };
 
 export const projects = {

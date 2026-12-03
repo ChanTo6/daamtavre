@@ -1,13 +1,10 @@
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import {
-  PROJECT_STATUS_LABELS,
-  PROJECT_TYPE_LABELS,
-  ProjectStatus,
-  ProjectType,
-} from '../api/types';
+import { ProjectStatus, ProjectType } from '../api/types';
 import { fontSize, radius, spacing, type Palette } from '../theme/theme';
 import { useTheme, useThemedStyles } from '../theme/theme-context';
 import { Chip } from './ui';
+import { useT } from '../i18n/i18n-context';
+import { PROJECT_STATUS_LABELS, PROJECT_TYPE_LABELS } from '../i18n/labels';
 
 const PROJECT_TYPES = [ProjectType.LyricsOnly, ProjectType.BeatOnly, ProjectType.PartialBoth];
 const PROJECT_STATUSES = [
@@ -34,6 +31,7 @@ export function FilterBar({
   onStatusChange?: (value: ProjectStatus | undefined) => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const { colors } = useTheme();
 
   return (
@@ -42,10 +40,10 @@ export function FilterBar({
         <TextInput
           value={search}
           onChangeText={onSearchChange}
-          placeholder="Search projects, genres, people…"
+          placeholder={t('search.placeholder')}
           placeholderTextColor={colors.textFaint}
           selectionColor={colors.accentStrong}
-          accessibilityLabel="Search projects"
+          accessibilityLabel={t('screens.search')}
           returnKeyType="search"
           style={styles.search}
         />
@@ -57,7 +55,7 @@ export function FilterBar({
         contentContainerStyle={styles.chips}
       >
         <Chip
-          label="All types"
+          label={t('filter.allTypes')}
           tone={projectType === undefined ? 'accent' : 'neutral'}
           selected={projectType === undefined}
           onPress={() => onProjectTypeChange(undefined)}
@@ -65,7 +63,7 @@ export function FilterBar({
         {PROJECT_TYPES.map((type) => (
           <Chip
             key={type}
-            label={PROJECT_TYPE_LABELS[type]}
+            label={t(PROJECT_TYPE_LABELS[type])}
             tone={projectType === type ? 'accent' : 'neutral'}
             selected={projectType === type}
             onPress={() => onProjectTypeChange(projectType === type ? undefined : type)}
@@ -80,7 +78,7 @@ export function FilterBar({
           contentContainerStyle={styles.chips}
         >
           <Chip
-            label="All statuses"
+            label={t('filter.allStatuses')}
             tone={status === undefined ? 'accent' : 'neutral'}
             selected={status === undefined}
             onPress={() => onStatusChange(undefined)}
@@ -88,7 +86,7 @@ export function FilterBar({
           {PROJECT_STATUSES.map((value) => (
             <Chip
               key={value}
-              label={PROJECT_STATUS_LABELS[value]}
+              label={t(PROJECT_STATUS_LABELS[value])}
               tone={status === value ? 'accent' : 'neutral'}
               selected={status === value}
               onPress={() => onStatusChange(status === value ? undefined : value)}

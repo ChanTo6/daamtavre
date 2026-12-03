@@ -4,11 +4,14 @@ import { profiles } from '../../api/endpoints';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { API_ORIGIN, PRIVACY_POLICY_URL } from '../../api/config';
 import { useAuth } from '../../auth/auth-context';
+import { EmailConfirmationBanner } from '../../components/email-confirmation-banner';
+import { LanguagePicker } from '../../components/language-picker';
 import { ProfileBody } from '../../components/profile-body';
 import { RequireAuth } from '../../components/require-auth';
-import { Button, Card, Divider, ErrorState, Loading, Screen } from '../../components/ui';
+import { Button, Card, Divider, ErrorState, Heading, Loading, Screen } from '../../components/ui';
 import { useAsync } from '../../hooks/use-async';
 import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus';
+import { useT } from '../../i18n/i18n-context';
 import { useNotifications } from '../../notifications/notifications-context';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useTheme, useThemedStyles } from '../../theme/theme-context';
@@ -18,17 +21,23 @@ async function openPrivacyPolicy(): Promise<void> {
 }
 
 export default function ProfileScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to see your profile, stats and collaboration requests.">
+    <RequireAuth message={t('profile.signInRequired')}>
       <MyProfile />
     </RequireAuth>
   );
 }
 
+function Gap() {
+  return <View style={{ height: spacing.sm }} />;
+}
+
 function MyProfile() {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const { theme, toggle } = useTheme();
-  const { logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { pending, totalPending, refresh: refreshNotifications } = useNotifications();
   const { data, loading, error, reload } = useAsync(
     useCallback((signal: AbortSignal) => profiles.me(signal), []),
@@ -38,7 +47,9 @@ function MyProfile() {
     useCallback(() => {
       reload(true);
       refreshNotifications();
-    }, [reload, refreshNotifications]),
+      // Picks up a confirmation done in the browser or a 2FA change on another device.
+      void refreshUser();
+    }, [reload, refreshNotifications, refreshUser]),
   );
 
   if (loading && !data) {
@@ -59,11 +70,15 @@ function MyProfile() {
 
   return (
     <Screen scroll>
+      <EmailConfirmationBanner />
+
       {pending.length > 0 ? (
         <Card style={styles.pendingCard}>
-          <Text style={styles.pendingTitle}>{totalPending} pending collaboration request(s)</Text>
+          <Text style={styles.pendingTitle}>
+            {t('profile.pendingRequests', { count: totalPending })}
+          </Text>
           <Button
-            label="Review requests"
+            label={t('profile.reviewRequests')}
             variant="secondary"
             onPress={() => router.push('/collaboration')}
           />
@@ -75,32 +90,59 @@ function MyProfile() {
       <Divider />
 
       <Button
-        label={theme === 'dark' ? '☀️  Switch to light mode' : '🌙  Switch to dark mode'}
-        variant="secondary"
-        onPress={toggle}
-      />
-      <View style={{ height: spacing.sm }} />
-      <Button
-        label="Edit profile"
+        label={t('profile.editProfile')}
         variant="secondary"
         onPress={() => router.push('/profile/edit')}
       />
-      <View style={{ height: spacing.sm }} />
+      <Gap />
       <Button
-        label="Blocked people"
+        label={t('profile.security')}
+        variant="secondary"
+        onPress={() => router.push('/account/security')}
+      />
+      <Gap />
+      {user?.isModerator ? (
+        <>
+          <Button
+            label={t('profile.moderation')}
+            variant="secondary"
+            onPress={() => router.push('/moderation')}
+          />
+          <Gap />
+        </>
+      ) : null}
+      <Button
+        label={t('profile.blocked')}
         variant="secondary"
         onPress={() => router.push('/account/blocked')}
       />
-      <View style={{ height: spacing.sm }} />
-      <Button label="Sign out" variant="danger" onPress={() => void logout()} />
+      <Gap />
+      <Button
+        label={theme === 'dark' ? `☀️  ${t('profile.lightMode')}` : `🌙  ${t('profile.darkMode')}`}
+        variant="secondary"
+        onPress={toggle}
+      />
+
+      <Divider />
+
+      <Heading level={3}>{t('language.title')}</Heading>
+      <LanguagePicker />
+
+      <Divider />
+
+      <Button label={t('profile.signOut')} variant="danger" onPress={() => void logout()} />
 
       <Divider />
 
       {/* Play requires the privacy policy to be reachable in-app, and account deletion to
           be reachable without contacting support. */}
-      <Button label="Privacy policy" variant="ghost" onPress={() => void openPrivacyPolicy()} />
       <Button
-        label="Delete my account"
+        label={t('profile.privacy')}
+        variant="ghost"
+        onPress={() => void openPrivacyPolicy()}
+      />
+      <Button
+        label={t('profile.deleteAccount')}
         variant="ghost"
         onPress={() => router.push('/account/delete')}
       />

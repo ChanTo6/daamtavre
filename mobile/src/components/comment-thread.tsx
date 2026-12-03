@@ -4,6 +4,7 @@ import type { CommentDto } from '../api/types';
 import { fontSize, radius, spacing, type Palette } from '../theme/theme';
 import { useTheme, useThemedStyles } from '../theme/theme-context';
 import { formatRelative } from './format';
+import { useT } from '../i18n/i18n-context';
 
 /**
  * The API already returns comments as a tree (CommentsController rebuilds it from the flat
@@ -67,23 +68,24 @@ function CommentRow({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const t = useT();
   const isMine = currentUserId !== null && comment.authorId === currentUserId;
   const canModerate = currentUserId !== null && !isMine && !comment.isFromBlockedUser;
 
   return (
     <View style={styles.comment}>
       <Text style={styles.author}>
-        {comment.authorDisplayName}
+        {comment.isFromBlockedUser ? t('comments.blockedUser') : comment.authorDisplayName}
         <Text style={styles.timestamp}> · {formatRelative(comment.createdAt)}</Text>
       </Text>
       <Text style={[styles.content, comment.isFromBlockedUser && styles.blockedContent]}>
-        {comment.isFromBlockedUser ? 'You blocked this person.' : comment.content}
+        {comment.isFromBlockedUser ? t('comments.blocked') : comment.content}
       </Text>
 
       <View style={styles.actions}>
         {currentUserId && !comment.isFromBlockedUser ? (
           <Pressable onPress={() => onReply(comment)} hitSlop={6}>
-            <Text style={styles.action}>Reply</Text>
+            <Text style={styles.action}>{t('comments.reply')}</Text>
           </Pressable>
         ) : null}
 
@@ -92,10 +94,10 @@ function CommentRow({
         {canModerate ? (
           <>
             <Pressable onPress={() => onReport(comment)} hitSlop={6}>
-              <Text style={styles.action}>Report</Text>
+              <Text style={styles.action}>{t('comments.report')}</Text>
             </Pressable>
             <Pressable onPress={() => onBlock(comment)} hitSlop={6}>
-              <Text style={styles.action}>Block</Text>
+              <Text style={styles.action}>{t('comments.block')}</Text>
             </Pressable>
           </>
         ) : null}
@@ -110,15 +112,17 @@ function CommentRow({
                 }}
                 hitSlop={6}
               >
-                <Text style={[styles.action, { color: colors.danger }]}>Confirm delete</Text>
+                <Text style={[styles.action, { color: colors.danger }]}>
+                  {t('comments.confirmDelete')}
+                </Text>
               </Pressable>
               <Pressable onPress={() => setConfirmingDelete(false)} hitSlop={6}>
-                <Text style={styles.action}>Cancel</Text>
+                <Text style={styles.action}>{t('common.cancel')}</Text>
               </Pressable>
             </>
           ) : (
             <Pressable onPress={() => setConfirmingDelete(true)} hitSlop={6}>
-              <Text style={[styles.action, { color: colors.danger }]}>Delete</Text>
+              <Text style={[styles.action, { color: colors.danger }]}>{t('common.delete')}</Text>
             </Pressable>
           )
         ) : null}

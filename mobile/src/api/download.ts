@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { ApiError } from './client';
 import { readToken } from '../auth/token-storage';
+import { translateActive } from '../i18n/i18n-context';
 
 /**
  * Downloads a project asset with the caller's credentials attached.
@@ -21,7 +22,10 @@ import { readToken } from '../auth/token-storage';
  *  folder (`../`) or carry characters the file system rejects. */
 function safeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? '';
-  const cleaned = base.replace(/[\u0000-\u001f<>:"|?*]/g, '_').replace(/^\.+/, '').trim();
+  const cleaned = base
+    .replace(/[\u0000-\u001f<>:"|?*]/g, '_')
+    .replace(/^\.+/, '')
+    .trim();
   return cleaned || 'download';
 }
 
@@ -37,8 +41,8 @@ export async function downloadAsset(url: string, serverFileName: string): Promis
       throw new ApiError(
         response.status,
         response.status === 404
-          ? 'That file is no longer available.'
-          : 'The download failed. Please try again.',
+          ? translateActive('download.gone')
+          : translateActive('download.failed'),
       );
     }
 
@@ -65,7 +69,7 @@ export async function downloadAsset(url: string, serverFileName: string): Promis
   const file = await File.downloadFileAsync(url, new File(destination, fileName), { headers });
 
   if (!(await Sharing.isAvailableAsync())) {
-    throw new ApiError(0, `Saved to ${file.uri}, but this device can't open it from here.`);
+    throw new ApiError(0, translateActive('download.cantOpen', { path: file.uri }));
   }
 
   await Sharing.shareAsync(file.uri);

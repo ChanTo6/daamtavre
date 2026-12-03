@@ -6,6 +6,7 @@ import { ProjectList } from '../../components/project-list';
 import { Muted, Screen } from '../../components/ui';
 import { useDebounced } from '../../hooks/use-debounced';
 import { usePagedList } from '../../hooks/use-paged-list';
+import { useT } from '../../i18n/i18n-context';
 import { View } from 'react-native';
 import { spacing } from '../../theme/theme';
 
@@ -15,6 +16,7 @@ import { spacing } from '../../theme/theme';
  * web app's default route.
  */
 export default function DiscoverScreen() {
+  const t = useT();
   const [search, setSearch] = useState('');
   const [projectType, setProjectType] = useState<ProjectType | undefined>(undefined);
   const debouncedSearch = useDebounced(search);
@@ -33,12 +35,8 @@ export default function DiscoverScreen() {
         {...list}
         onRefresh={list.refresh}
         onEndReached={list.loadMore}
-        emptyTitle={debouncedSearch ? 'No matches' : 'Nothing open for remix yet'}
-        emptyBody={
-          debouncedSearch
-            ? 'Try a different search term or clear the filters.'
-            : 'Projects appear here once their owners publish them and mark them open for remix.'
-        }
+        emptyTitle={debouncedSearch ? t('list.noMatches') : t('discover.emptyTitle')}
+        emptyBody={debouncedSearch ? t('list.noMatchesBody') : t('discover.emptyBody')}
         header={
           <View style={{ gap: spacing.xs }}>
             <FilterBar
@@ -48,9 +46,7 @@ export default function DiscoverScreen() {
               onProjectTypeChange={setProjectType}
             />
             {list.totalCount > 0 && !list.loading ? (
-              <Muted>
-                {list.totalCount} project{list.totalCount === 1 ? '' : 's'} to continue
-              </Muted>
+              <Muted>{t('discover.count', { count: list.totalCount })}</Muted>
             ) : null}
           </View>
         }

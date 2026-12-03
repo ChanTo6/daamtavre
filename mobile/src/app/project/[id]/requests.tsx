@@ -18,12 +18,15 @@ import {
   Screen,
 } from '../../../components/ui';
 import { messageOf, useAsync } from '../../../hooks/use-async';
+import { useT } from '../../../i18n/i18n-context';
+import { COLLABORATION_STATUS_LABELS } from '../../../i18n/labels';
 import { fontSize, spacing, type Palette } from '../../../theme/theme';
 import { useThemedStyles } from '../../../theme/theme-context';
 
 export default function RequestsScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to review collaboration requests.">
+    <RequireAuth message={t('collab.signInRequired')}>
       <Requests />
     </RequireAuth>
   );
@@ -36,16 +39,10 @@ const STATUS_TONE = {
   [CollaborationStatus.Withdrawn]: 'neutral',
 } as const;
 
-const STATUS_LABEL = {
-  [CollaborationStatus.Pending]: 'Pending',
-  [CollaborationStatus.Accepted]: 'Accepted',
-  [CollaborationStatus.Rejected]: 'Rejected',
-  [CollaborationStatus.Withdrawn]: 'Withdrawn',
-} as const;
-
 function Requests() {
   const params = useLocalSearchParams<{ id: string }>();
   const projectId = Number(params.id);
+  const t = useT();
   const { data, loading, error, reload } = useAsync(
     useCallback(
       (signal: AbortSignal) => collaborationApi.forProject(projectId, signal),
@@ -75,9 +72,9 @@ function Requests() {
 
   return (
     <Screen scroll>
-      <Heading>Pending</Heading>
+      <Heading>{t('enum.collabStatus.pending')}</Heading>
       {pending.length === 0 ? (
-        <EmptyState title="Nothing waiting" body="New requests will show up here." />
+        <EmptyState title={t('collab.nothingWaiting')} body={t('collab.nothingWaitingBody')} />
       ) : (
         pending.map((request) => (
           <RequestCard key={request.id} request={request} onChanged={() => reload(true)} />
@@ -87,7 +84,7 @@ function Requests() {
       {handled.length > 0 ? (
         <>
           <View style={{ height: spacing.lg }} />
-          <Heading level={2}>Already handled</Heading>
+          <Heading level={2}>{t('collab.handled')}</Heading>
           {handled.map((request) => (
             <RequestCard key={request.id} request={request} onChanged={() => reload(true)} />
           ))}
@@ -106,6 +103,7 @@ function RequestCard({
 }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   const respond = (action: 'accept' | 'reject') => {
@@ -113,7 +111,7 @@ function RequestCard({
     const call = action === 'accept' ? collaborationApi.accept : collaborationApi.reject;
     call(request.id)
       .then(() => {
-        toast.show(action === 'accept' ? 'Collaborator added.' : 'Request rejected.', 'info');
+        toast.show(action === 'accept' ? t('collab.added') : t('collab.rejected'), 'info');
         onChanged();
       })
       .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -124,23 +122,26 @@ function RequestCard({
     <Card>
       <View style={styles.header}>
         <Text style={styles.name}>{request.requesterDisplayName}</Text>
-        <Chip label={STATUS_LABEL[request.status]} tone={STATUS_TONE[request.status]} />
+        <Chip
+          label={t(COLLABORATION_STATUS_LABELS[request.status])}
+          tone={STATUS_TONE[request.status]}
+        />
       </View>
 
-      <Muted>Requested {formatRelative(request.createdAt)}</Muted>
+      <Muted>{t('collab.requested', { when: formatRelative(request.createdAt) })}</Muted>
 
       {request.message ? <Text style={styles.message}>{request.message}</Text> : null}
 
       {request.status === CollaborationStatus.Pending ? (
         <View style={styles.actions}>
           <Button
-            label="Accept"
+            label={t('collab.accept')}
             busy={busy}
             style={styles.action}
             onPress={() => respond('accept')}
           />
           <Button
-            label="Reject"
+            label={t('collab.reject')}
             variant="danger"
             busy={busy}
             style={styles.action}

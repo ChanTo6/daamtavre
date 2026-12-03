@@ -6,6 +6,7 @@ import { ProjectCard } from '../components/project-card';
 import { Chip, EmptyState, ErrorState, Loading, Muted, Screen } from '../components/ui';
 import { useAsync } from '../hooks/use-async';
 import { useDebounced } from '../hooks/use-debounced';
+import { useT } from '../i18n/i18n-context';
 import { fontSize, radius, spacing, type Palette } from '../theme/theme';
 import { useTheme, useThemedStyles } from '../theme/theme-context';
 
@@ -22,6 +23,7 @@ interface SearchResults {
 export default function SearchScreen() {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const t = useT();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'all' | 'open'>('all');
   const debounced = useDebounced(query);
@@ -50,10 +52,10 @@ export default function SearchScreen() {
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Search projects, genres, people…"
+        placeholder={t('search.placeholder')}
         placeholderTextColor={colors.textFaint}
         selectionColor={colors.accentStrong}
-        accessibilityLabel="Search"
+        accessibilityLabel={t('screens.search')}
         returnKeyType="search"
         autoFocus
         style={styles.search}
@@ -65,13 +67,13 @@ export default function SearchScreen() {
         contentContainerStyle={styles.tabs}
       >
         <Chip
-          label={`All projects${data ? ` (${data.all.length})` : ''}`}
+          label={`${t('projects.all')}${data ? ` (${data.all.length})` : ''}`}
           tone={tab === 'all' ? 'accent' : 'neutral'}
           selected={tab === 'all'}
           onPress={() => setTab('all')}
         />
         <Chip
-          label={`Open for remix${data ? ` (${data.open.length})` : ''}`}
+          label={`${t('search.openForRemix')}${data ? ` (${data.open.length})` : ''}`}
           tone={tab === 'open' ? 'accent' : 'neutral'}
           selected={tab === 'open'}
           onPress={() => setTab('open')}
@@ -81,15 +83,15 @@ export default function SearchScreen() {
       <View style={{ height: spacing.md }} />
 
       {!searched ? (
-        <Muted>Type to search across every project you can see.</Muted>
+        <Muted>{t('search.hint')}</Muted>
       ) : loading ? (
         <Loading />
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : results.length === 0 ? (
         <EmptyState
-          title="No matches"
-          body={`Nothing in ${tab === 'all' ? 'all projects' : 'open projects'} matches “${debounced.trim()}”.`}
+          title={t('list.noMatches')}
+          body={t('search.noMatchesFor', { query: debounced.trim() })}
         />
       ) : (
         results.map((project) => <ProjectCard key={project.id} project={project} />)

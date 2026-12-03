@@ -10,13 +10,9 @@ import {
 } from '../../../api/endpoints';
 import { downloadAsset } from '../../../api/download';
 import {
-  ASSET_TYPE_LABELS,
   AssetUploadStatus,
   ReportTargetType,
   ContributorRole,
-  DERIVATION_TYPE_LABELS,
-  PROJECT_STATUS_LABELS,
-  PROJECT_TYPE_LABELS,
   type CommentDto,
   type ContributorDto,
   type MusicProjectDetailDto,
@@ -48,6 +44,13 @@ import { useRefreshOnFocus } from '../../../hooks/use-refresh-on-focus';
 import { useAssetStatusEvents } from '../../../realtime/realtime-context';
 import { fontSize, radius, spacing, type Palette } from '../../../theme/theme';
 import { useThemedStyles } from '../../../theme/theme-context';
+import { useT } from '../../../i18n/i18n-context';
+import {
+  ASSET_TYPE_LABELS,
+  DERIVATION_TYPE_LABELS,
+  PROJECT_STATUS_LABELS,
+  PROJECT_TYPE_LABELS,
+} from '../../../i18n/labels';
 
 interface ProjectBundle {
   project: MusicProjectDetailDto;
@@ -63,6 +66,7 @@ export default function ProjectDetailScreen() {
   const projectId = Number(params.id);
   const { user } = useAuth();
   const toast = useToast();
+  const t = useT();
   const [reportTarget, setReportTarget] = useState<{
     type: ReportTargetType;
     id: number;
@@ -95,12 +99,12 @@ export default function ProjectDetailScreen() {
         reload(true);
         toast.show(
           event.uploadStatus === AssetUploadStatus.Approved
-            ? 'File approved.'
-            : (event.rejectionReason ?? 'File rejected.'),
+            ? t('project.fileApproved')
+            : (event.rejectionReason ?? t('project.fileRejected')),
           event.uploadStatus === AssetUploadStatus.Approved ? 'success' : 'error',
         );
       },
-      [projectId, reload, toast],
+      [projectId, reload, toast, t],
     ),
   );
 
@@ -118,10 +122,7 @@ export default function ProjectDetailScreen() {
   if (!data) {
     return (
       <Screen>
-        <ErrorState
-          message={error ?? 'Project not found, or you do not have access to it.'}
-          onRetry={reload}
-        />
+        <ErrorState message={error ?? t('project.notFound')} onRetry={reload} />
       </Screen>
     );
   }
@@ -148,7 +149,10 @@ export default function ProjectDetailScreen() {
             setReportTarget({
               type: ReportTargetType.Project,
               id: project.id,
-              label: `"${project.title}" by ${project.ownerDisplayName}`,
+              label: t('project.titleBy', {
+                title: project.title,
+                owner: project.ownerDisplayName,
+              }),
             })
           }
         />
@@ -165,9 +169,9 @@ export default function ProjectDetailScreen() {
 
       <Divider />
 
-      <Heading level={2}>Files</Heading>
+      <Heading level={2}>{t('project.files')}</Heading>
       {project.assets.length === 0 ? (
-        <Muted>No files uploaded yet.</Muted>
+        <Muted>{t('project.noFiles')}</Muted>
       ) : (
         project.assets.map((asset) => (
           <AssetRow key={asset.id} asset={asset} projectId={projectId} />
@@ -183,14 +187,15 @@ export default function ProjectDetailScreen() {
       {versions.length > 0 ? (
         <>
           <Divider />
-          <Heading level={2}>Versions</Heading>
+          <Heading level={2}>{t('project.versions')}</Heading>
           {versions.map((version) => (
             <Card key={version.id}>
               <Text style={styles.versionTitle}>
                 v{version.versionNumber} · {version.title}
               </Text>
               <Muted>
-                {version.assetCount} file(s) · by {version.createdByDisplayName} ·{' '}
+                {t('project.filesCount', { count: version.assetCount })} ·{' '}
+                {t('project.by', { owner: version.createdByDisplayName })} ·{' '}
                 {formatDate(version.createdAt)}
               </Muted>
               {version.notes ? <Text style={styles.versionNotes}>{version.notes}</Text> : null}
@@ -201,19 +206,26 @@ export default function ProjectDetailScreen() {
 
       <Divider />
 
-      <Heading level={2}>Contributors</Heading>
+      <Heading level={2}>{t('project.contributors')}</Heading>
       {contributors.map((contributor) => (
         <Link key={contributor.userId} href={`/profile/${contributor.userId}`} asChild>
           <Pressable style={({ pressed }) => [styles.contributor, pressed && styles.rowPressed]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.contributorName}>{contributor.displayName}</Text>
               <Muted>
-                {contributor.assetsUploaded} file(s) · {contributor.versionsCreated} version(s) ·{' '}
-                {contributor.commentsCount} comment(s)
+                {t('project.contributorStats', {
+                  files: contributor.assetsUploaded,
+                  versions: contributor.versionsCreated,
+                  comments: contributor.commentsCount,
+                })}
               </Muted>
             </View>
             <Chip
-              label={contributor.role === ContributorRole.Owner ? 'Owner' : 'Collaborator'}
+              label={
+                contributor.role === ContributorRole.Owner
+                  ? t('project.owner')
+                  : t('project.collaborator')
+              }
               tone={contributor.role === ContributorRole.Owner ? 'accent' : 'neutral'}
             />
           </Pressable>
@@ -231,7 +243,7 @@ export default function ProjectDetailScreen() {
           setReportTarget({
             type: ReportTargetType.Comment,
             id: comment.id,
-            label: `Comment by ${comment.authorDisplayName}`,
+            label: t('comments.by', { name: comment.authorDisplayName }),
           })
         }
       />
@@ -249,23 +261,25 @@ export default function ProjectDetailScreen() {
 
 function Header({ project }: { project: MusicProjectDetailDto }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   return (
     <View style={{ marginBottom: spacing.lg }}>
       <Heading>{project.title}</Heading>
       <Muted>
-        by {project.ownerDisplayName} · created {formatDate(project.createdAt)}
+        {t('project.by', { owner: project.ownerDisplayName })} ·{' '}
+        {t('project.created', { date: formatDate(project.createdAt) })}
       </Muted>
 
       <View style={styles.chipRow}>
-        <Chip label={PROJECT_TYPE_LABELS[project.projectType]} tone="accent" />
-        <Chip label={PROJECT_STATUS_LABELS[project.status]} />
+        <Chip label={t(PROJECT_TYPE_LABELS[project.projectType])} tone="accent" />
+        <Chip label={t(PROJECT_STATUS_LABELS[project.status])} />
         {project.genre ? <Chip label={project.genre} /> : null}
         {project.isPublished ? (
-          <Chip label="Published" tone="success" />
+          <Chip label={t('projects.published')} tone="success" />
         ) : (
-          <Chip label="Draft" tone="warning" />
+          <Chip label={t('project.draft')} tone="warning" />
         )}
-        {project.isOpenForRemix ? <Chip label="Open for remix" tone="success" /> : null}
+        {project.isOpenForRemix ? <Chip label={t('search.openForRemix')} tone="success" /> : null}
       </View>
 
       {project.description ? <Text style={styles.description}>{project.description}</Text> : null}
@@ -274,14 +288,17 @@ function Header({ project }: { project: MusicProjectDetailDto }) {
         <Link href={`/project/${project.parentProjectId}`} asChild>
           <Pressable style={styles.lineageBox}>
             <Text style={styles.lineageText}>
-              ↳ Forked from {project.parentProjectTitle ?? 'another project'}
+              ↳{' '}
+              {t('project.forkedFrom', {
+                title: project.parentProjectTitle ?? t('project.anotherProject'),
+              })}
               {project.derivationType !== null
-                ? ` (${DERIVATION_TYPE_LABELS[project.derivationType]})`
+                ? ` (${t(DERIVATION_TYPE_LABELS[project.derivationType])})`
                 : ''}
             </Text>
             {project.originalAuthorDisplayName ? (
               <Text style={styles.lineageAuthor}>
-                Original by {project.originalAuthorDisplayName}
+                {t('project.originalBy', { name: project.originalAuthorDisplayName })}
               </Text>
             ) : null}
           </Pressable>
@@ -303,6 +320,8 @@ function OwnerActions({
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  const t = useT();
+
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);
     try {
@@ -318,9 +337,9 @@ function OwnerActions({
 
   return (
     <Card>
-      <Heading level={3}>Manage</Heading>
+      <Heading level={3}>{t('project.manage')}</Heading>
       <Button
-        label="Edit details"
+        label={t('project.editDetails')}
         variant="secondary"
         onPress={() => router.push(`/project/${project.id}/edit`)}
       />
@@ -328,22 +347,26 @@ function OwnerActions({
       <View style={{ height: spacing.sm }} />
       {project.isPublished ? (
         <Button
-          label="Unpublish"
+          label={t('project.unpublish')}
           variant="secondary"
           busy={busy}
-          onPress={() => void run(() => projectsApi.unpublish(project.id), 'Project unpublished.')}
+          onPress={() =>
+            void run(() => projectsApi.unpublish(project.id), t('project.unpublished'))
+          }
         />
       ) : (
         <Button
-          label="Publish"
+          label={t('project.publish')}
           busy={busy}
-          onPress={() => void run(() => projectsApi.publish(project.id), 'Project published.')}
+          onPress={() =>
+            void run(() => projectsApi.publish(project.id), t('project.publishedToast'))
+          }
         />
       )}
 
       <View style={{ height: spacing.sm }} />
       <Button
-        label="Collaboration requests"
+        label={t('screens.requests')}
         variant="secondary"
         onPress={() => router.push(`/project/${project.id}/requests`)}
       />
@@ -351,25 +374,31 @@ function OwnerActions({
       <View style={{ height: spacing.sm }} />
       {confirmingDelete ? (
         <>
-          <Muted style={styles.confirmText}>
-            This permanently deletes the project and its files.
-          </Muted>
+          <Muted style={styles.confirmText}>{t('project.deleteWarning')}</Muted>
           <Button
-            label="Yes, delete permanently"
+            label={t('project.deleteConfirm')}
             variant="danger"
             busy={busy}
             onPress={() =>
               void run(async () => {
                 await projectsApi.remove(project.id);
                 router.back();
-              }, 'Project deleted.')
+              }, t('project.deleted'))
             }
           />
           <View style={{ height: spacing.xs }} />
-          <Button label="Cancel" variant="ghost" onPress={() => setConfirmingDelete(false)} />
+          <Button
+            label={t('common.cancel')}
+            variant="ghost"
+            onPress={() => setConfirmingDelete(false)}
+          />
         </>
       ) : (
-        <Button label="Delete project" variant="danger" onPress={() => setConfirmingDelete(true)} />
+        <Button
+          label={t('project.delete')}
+          variant="danger"
+          onPress={() => setConfirmingDelete(true)}
+        />
       )}
     </Card>
   );
@@ -391,13 +420,14 @@ function VisitorActions({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
+  const t = useT();
 
   if (!signedIn) {
     return (
       <Card>
-        <Muted>Sign in to collaborate on this project, rate it or leave a comment.</Muted>
+        <Muted>{t('project.signInToJoin')}</Muted>
         <View style={{ height: spacing.sm }} />
-        <Button label="Sign in" onPress={() => router.push('/login')} />
+        <Button label={t('login.submit')} onPress={() => router.push('/login')} />
       </Card>
     );
   }
@@ -409,7 +439,7 @@ function VisitorActions({
       {canFork ? (
         <>
           <Button
-            label="Fork & continue this"
+            label={t('project.fork')}
             onPress={() => router.push(`/project/${project.id}/fork`)}
           />
           <View style={{ height: spacing.sm }} />
@@ -418,7 +448,7 @@ function VisitorActions({
 
       {!isContributor ? (
         <Button
-          label={requested ? 'Request sent' : 'Request to collaborate'}
+          label={requested ? t('project.requestSent') : t('project.requestCollab')}
           variant="secondary"
           disabled={requested}
           busy={busy}
@@ -428,7 +458,7 @@ function VisitorActions({
               .request(project.id, null)
               .then(() => {
                 setRequested(true);
-                toast.show('Collaboration request sent.', 'success');
+                toast.show(t('project.requestSentToast'), 'success');
                 onChanged();
               })
               .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -436,11 +466,11 @@ function VisitorActions({
           }}
         />
       ) : (
-        <Muted>You are a collaborator on this project.</Muted>
+        <Muted>{t('project.youCollaborate')}</Muted>
       )}
 
       <View style={{ height: spacing.sm }} />
-      <Button label="Report this project" variant="ghost" onPress={onReport} />
+      <Button label={t('project.report')} variant="ghost" onPress={onReport} />
     </Card>
   );
 }
@@ -458,23 +488,29 @@ function RatingSection({
 }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   return (
     <View>
-      <Heading level={2}>Rating</Heading>
+      <Heading level={2}>{t('rating.title')}</Heading>
       <View style={styles.ratingRow}>
         <Stars rating={rating.myScore ?? rating.averageRating} size={fontSize.xl} />
         <Text style={styles.ratingValue}>
           {rating.ratingsCount > 0
-            ? `${rating.averageRating.toFixed(1)} from ${rating.ratingsCount} rating(s)`
-            : 'Not rated yet'}
+            ? t('rating.summary', {
+                average: rating.averageRating.toFixed(1),
+                count: rating.ratingsCount,
+              })
+            : t('project.notRated')}
         </Text>
       </View>
 
       {canRate ? (
         <>
-          <Muted>{rating.myScore ? `Your rating: ${rating.myScore}` : 'Tap a star to rate'}</Muted>
+          <Muted>
+            {rating.myScore ? t('rating.yours', { score: rating.myScore }) : t('rating.tapToRate')}
+          </Muted>
           <View style={{ height: spacing.sm }} />
           <Stars
             rating={rating.myScore ?? 0}
@@ -485,7 +521,7 @@ function RatingSection({
               ratingsApi
                 .rate(projectId, score)
                 .then(() => {
-                  toast.show('Rating saved.', 'success');
+                  toast.show(t('rating.saved'), 'success');
                   onChanged();
                 })
                 .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -494,14 +530,14 @@ function RatingSection({
           />
           {rating.myScore ? (
             <Button
-              label="Remove my rating"
+              label={t('rating.remove')}
               variant="ghost"
               onPress={() => {
                 setBusy(true);
                 ratingsApi
                   .remove(projectId)
                   .then(() => {
-                    toast.show('Rating removed.', 'info');
+                    toast.show(t('rating.removed'), 'info');
                     onChanged();
                   })
                   .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -520,6 +556,7 @@ function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: num
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
   const approved = asset.uploadStatus === AssetUploadStatus.Approved;
+  const t = useT();
 
   const download = async () => {
     setDownloading(true);
@@ -538,28 +575,34 @@ function AssetRow({ asset, projectId }: { asset: ProjectAssetDto; projectId: num
         <Text style={styles.assetName} numberOfLines={1}>
           {asset.fileName}
         </Text>
-        <Chip label={ASSET_TYPE_LABELS[asset.assetType]} tone="accent" />
+        <Chip label={t(ASSET_TYPE_LABELS[asset.assetType])} tone="accent" />
       </View>
 
       <Muted>
-        {formatSize(asset.fileSizeBytes)} · by {asset.uploadedByDisplayName} ·{' '}
+        {formatSize(asset.fileSizeBytes)} ·{' '}
+        {t('project.by', { owner: asset.uploadedByDisplayName })} ·{' '}
         {formatRelative(asset.uploadedAt)}
       </Muted>
 
       {asset.notes ? <Text style={styles.assetNotes}>{asset.notes}</Text> : null}
 
       {asset.uploadStatus === AssetUploadStatus.Scanning ? (
-        <Chip label="Scanning…" tone="warning" />
+        <Chip label={`${t('enum.uploadStatus.scanning')}…`} tone="warning" />
       ) : null}
       {asset.uploadStatus === AssetUploadStatus.Rejected ? (
-        <Chip label={`Rejected: ${asset.rejectionReason ?? 'unknown reason'}`} tone="danger" />
+        <Chip
+          label={t('project.rejectedBecause', {
+            reason: asset.rejectionReason ?? t('project.unknownReason'),
+          })}
+          tone="danger"
+        />
       ) : null}
 
       {approved ? (
         <>
           <View style={{ height: spacing.sm }} />
           <Button
-            label="Download"
+            label={t('project.download')}
             variant="secondary"
             busy={downloading}
             onPress={() => void download()}
@@ -587,6 +630,7 @@ function CommentsSection({
   const toast = useToast();
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<CommentDto | null>(null);
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   const submit = () => {
@@ -597,7 +641,7 @@ function CommentsSection({
       .then(() => {
         setText('');
         setReplyTo(null);
-        toast.show('Comment posted.', 'success');
+        toast.show(t('comments.posted'), 'success');
         onChanged();
       })
       .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -606,10 +650,10 @@ function CommentsSection({
 
   return (
     <View>
-      <Heading level={2}>Comments</Heading>
+      <Heading level={2}>{t('comments.title')}</Heading>
 
       {comments.length === 0 ? (
-        <Muted>No comments yet.</Muted>
+        <Muted>{t('comments.none')}</Muted>
       ) : (
         <CommentThread
           comments={comments}
@@ -619,7 +663,7 @@ function CommentsSection({
             commentsApi
               .remove(projectId, comment.id)
               .then(() => {
-                toast.show('Comment deleted.', 'info');
+                toast.show(t('comments.deleted'), 'info');
                 onChanged();
               })
               .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -629,7 +673,7 @@ function CommentsSection({
             moderation
               .block(comment.authorId)
               .then(() => {
-                toast.show(`You won't see comments from ${comment.authorDisplayName}.`, 'info');
+                toast.show(t('comments.blockedToast', { name: comment.authorDisplayName }), 'info');
                 onChanged();
               })
               .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -642,19 +686,19 @@ function CommentsSection({
           {replyTo ? (
             <Pressable onPress={() => setReplyTo(null)} style={styles.replyBanner}>
               <Text style={styles.replyBannerText}>
-                Replying to {replyTo.authorDisplayName} — tap to cancel
+                {t('comments.replyingTo', { name: replyTo.authorDisplayName })}
               </Text>
             </Pressable>
           ) : null}
           <Field
-            label="Add a comment"
+            label={t('comments.add')}
             value={text}
             onChangeText={setText}
             multiline
             maxLength={2000}
-            placeholder="Share feedback or ideas…"
+            placeholder={t('comments.placeholder')}
           />
-          <Button label="Post comment" onPress={submit} busy={busy} disabled={!text.trim()} />
+          <Button label={t('comments.post')} onPress={submit} busy={busy} disabled={!text.trim()} />
         </View>
       ) : null}
     </View>

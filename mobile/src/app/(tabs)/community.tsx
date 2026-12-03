@@ -6,11 +6,13 @@ import { FilterBar } from '../../components/filter-bar';
 import { ProjectList } from '../../components/project-list';
 import { Chip, Screen } from '../../components/ui';
 import { usePagedList } from '../../hooks/use-paged-list';
+import { useT } from '../../i18n/i18n-context';
 import { spacing } from '../../theme/theme';
 
 type Feed = 'trending' | 'top-rated';
 
 export default function CommunityScreen() {
+  const t = useT();
   const [feed, setFeed] = useState<Feed>('trending');
   const [projectType, setProjectType] = useState<ProjectType | undefined>(undefined);
 
@@ -30,23 +32,21 @@ export default function CommunityScreen() {
         {...list}
         onRefresh={list.refresh}
         onEndReached={list.loadMore}
-        emptyTitle={feed === 'trending' ? 'Nothing trending right now' : 'No rated projects yet'}
+        emptyTitle={feed === 'trending' ? t('community.trendingEmpty') : t('community.topEmpty')}
         emptyBody={
-          feed === 'trending'
-            ? 'Trending counts ratings, comments and forks from the last two weeks.'
-            : 'Once projects start collecting ratings they show up here.'
+          feed === 'trending' ? t('community.trendingEmptyBody') : t('community.topEmptyBody')
         }
         header={
           <View style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', gap: spacing.xs }}>
               <Chip
-                label="Trending"
+                label={t('community.trending')}
                 tone={feed === 'trending' ? 'accent' : 'neutral'}
                 selected={feed === 'trending'}
                 onPress={() => setFeed('trending')}
               />
               <Chip
-                label="Top rated"
+                label={t('community.topRated')}
                 tone={feed === 'top-rated' ? 'accent' : 'neutral'}
                 selected={feed === 'top-rated'}
                 onPress={() => setFeed('top-rated')}

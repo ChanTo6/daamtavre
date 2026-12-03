@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { fontSize, radius, spacing, type Palette } from '../theme/theme';
+import { useT } from '../i18n/i18n-context';
 import { useThemedStyles } from '../theme/theme-context';
 
 /**
@@ -8,15 +9,16 @@ import { useThemedStyles } from '../theme/theme-context';
  */
 export function Brand({ tagline }: { tagline?: string }) {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
 
   return (
     <View style={styles.wrap}>
       <Image
         source={require('../../assets/images/icon.png')}
         style={styles.logo}
-        accessibilityLabel="Daasrule"
+        accessibilityLabel={t('app.name')}
       />
-      <Text style={styles.wordmark}>Daasrule</Text>
+      <Text style={styles.wordmark}>{t('app.name')}</Text>
       {tagline ? <Text style={styles.tagline}>{tagline}</Text> : null}
     </View>
   );

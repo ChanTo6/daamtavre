@@ -22,14 +22,17 @@ import {
   Screen,
 } from '../components/ui';
 import { messageOf, useAsync } from '../hooks/use-async';
+import { useT } from '../i18n/i18n-context';
+import { COLLABORATION_STATUS_LABELS } from '../i18n/labels';
 import { useRefreshOnFocus } from '../hooks/use-refresh-on-focus';
 import { useNotifications } from '../notifications/notifications-context';
 import { fontSize, spacing, type Palette } from '../theme/theme';
 import { useThemedStyles } from '../theme/theme-context';
 
 export default function CollaborationScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to review the collaboration requests on your projects.">
+    <RequireAuth message={t('collab.signInRequired')}>
       <Collaboration />
     </RequireAuth>
   );
@@ -43,6 +46,7 @@ export default function CollaborationScreen() {
  */
 function Collaboration() {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const { markSeen, refresh: refreshBadge } = useNotifications();
 
   const { data, loading, error, reload } = useAsync(
@@ -71,7 +75,7 @@ function Collaboration() {
   if (!data) {
     return (
       <Screen>
-        <ErrorState message={error ?? 'Failed to load collaboration requests.'} onRetry={reload} />
+        <ErrorState message={error ?? t('errors.generic')} onRetry={reload} />
       </Screen>
     );
   }
@@ -79,18 +83,15 @@ function Collaboration() {
   if (data.items.length === 0) {
     return (
       <Screen>
-        <EmptyState
-          title="No projects yet"
-          body="Once you own a project, requests to collaborate on it show up here."
-        />
+        <EmptyState title={t('projects.mineEmpty')} body={t('collab.noProjectsBody')} />
       </Screen>
     );
   }
 
   return (
     <Screen scroll>
-      <Heading>Your projects</Heading>
-      <Muted>Tap a project to see who has asked to collaborate on it.</Muted>
+      <Heading>{t('collab.yourProjects')}</Heading>
+      <Muted>{t('collab.yourProjectsBody')}</Muted>
       <View style={{ height: spacing.md }} />
 
       {data.items.map((project) => (
@@ -115,6 +116,7 @@ function ProjectRequests({
   styles: ReturnType<typeof createStyles>;
 }) {
   const toast = useToast();
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const [requests, setRequests] = useState<CollaborationRequestDto[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -140,7 +142,7 @@ function ProjectRequests({
     const call = action === 'accept' ? collaborationApi.accept : collaborationApi.reject;
     call(request.id)
       .then(() => {
-        toast.show(action === 'accept' ? 'Collaborator added.' : 'Request rejected.', 'info');
+        toast.show(action === 'accept' ? t('collab.added') : t('collab.rejected'), 'info');
         load();
         onResponded();
       })
@@ -161,9 +163,11 @@ function ProjectRequests({
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.projectTitle}>{project.title}</Text>
-          <Muted>{expanded ? 'Tap to collapse' : 'Tap to see requests'}</Muted>
+          <Muted>{expanded ? t('collab.tapToCollapse') : t('collab.tapToExpand')}</Muted>
         </View>
-        {pendingCount > 0 ? <Chip label={`${pendingCount} pending`} tone="warning" /> : null}
+        {pendingCount > 0 ? (
+          <Chip label={t('collab.pendingCount', { count: pendingCount })} tone="warning" />
+        ) : null}
         <Text style={styles.chevron}>{expanded ? '▲' : '▼'}</Text>
       </Pressable>
 
@@ -171,27 +175,30 @@ function ProjectRequests({
         loading ? (
           <Loading />
         ) : !requests || requests.length === 0 ? (
-          <Muted>No requests on this project yet.</Muted>
+          <Muted>{t('collab.noRequests')}</Muted>
         ) : (
           requests.map((request) => (
             <View key={request.id} style={styles.request}>
               <View style={styles.requestHeader}>
                 <Text style={styles.requester}>{request.requesterDisplayName}</Text>
-                <Chip label={STATUS_LABEL[request.status]} tone={STATUS_TONE[request.status]} />
+                <Chip
+                  label={t(COLLABORATION_STATUS_LABELS[request.status])}
+                  tone={STATUS_TONE[request.status]}
+                />
               </View>
-              <Muted>Requested {formatRelative(request.createdAt)}</Muted>
+              <Muted>{t('collab.requested', { when: formatRelative(request.createdAt) })}</Muted>
               {request.message ? <Text style={styles.message}>{request.message}</Text> : null}
 
               {request.status === CollaborationStatus.Pending ? (
                 <View style={styles.actions}>
                   <Button
-                    label="Accept"
+                    label={t('collab.accept')}
                     busy={busyId === request.id}
                     style={styles.action}
                     onPress={() => respond(request, 'accept')}
                   />
                   <Button
-                    label="Reject"
+                    label={t('collab.reject')}
                     variant="danger"
                     busy={busyId === request.id}
                     style={styles.action}
@@ -206,7 +213,7 @@ function ProjectRequests({
 
       {expanded ? (
         <Button
-          label="Open project"
+          label={t('moderation.openProject')}
           variant="ghost"
           onPress={() => router.push(`/project/${project.id}`)}
         />
@@ -214,13 +221,6 @@ function ProjectRequests({
     </Card>
   );
 }
-
-const STATUS_LABEL = {
-  [CollaborationStatus.Pending]: 'Pending',
-  [CollaborationStatus.Accepted]: 'Accepted',
-  [CollaborationStatus.Rejected]: 'Rejected',
-  [CollaborationStatus.Withdrawn]: 'Withdrawn',
-} as const;
 
 const STATUS_TONE = {
   [CollaborationStatus.Pending]: 'warning',

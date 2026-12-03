@@ -1,14 +1,26 @@
 import { API_BASE } from './config';
 import { clearTokens, readRefreshToken, readToken, writeTokens } from '../auth/token-storage';
+import { translateActive } from '../i18n/i18n-context';
+
+/** Machine-readable reasons the API puts in ProblemDetails `code`, for the screens that
+ *  react to them (e.g. offering to resend the confirmation email). */
+export type ApiErrorCode = 'email_not_confirmed' | 'two_factor_required';
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: ApiErrorCode,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+function extractCode(body: unknown): ApiErrorCode | undefined {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return undefined;
+  const code = (body as { code?: unknown }).code;
+  return code === 'email_not_confirmed' || code === 'two_factor_required' ? code : undefined;
 }
 
 /** Set by AuthProvider so a dead session is dropped exactly once, centrally. */
@@ -76,11 +88,18 @@ async function refreshAccessToken(): Promise<string | null> {
  * a `errors` dictionary (model validation). Components should never have to know which.
  */
 function extractMessage(body: unknown, status: number): string {
+  // These two are the API's own words, but the app knows what they mean and can say it in
+  // the user's language.
+  const code = extractCode(body);
+  if (code === 'email_not_confirmed') return translateActive('errors.emailNotConfirmed');
+  if (code === 'two_factor_required') return translateActive('errors.twoFactorRequired');
+
   if (typeof body === 'string' && body.trim()) return body.trim();
 
   if (Array.isArray(body) && body.length > 0) {
     return (
-      body.filter((item) => typeof item === 'string').join('\n') || `Request failed (${status}).`
+      body.filter((item) => typeof item === 'string').join('\n') ||
+      translateActive('errors.requestFailed', { status })
     );
   }
 
@@ -94,12 +113,12 @@ function extractMessage(body: unknown, status: number): string {
     if (problem.title) return problem.title;
   }
 
-  if (status === 401) return 'Your session has expired. Please sign in again.';
-  if (status === 403) return "You don't have permission to do that.";
-  if (status === 404) return 'Not found.';
-  if (status === 429) return 'Too many requests. Please slow down and try again.';
-  if (status >= 500) return 'Something went wrong on our end. Please try again.';
-  return `Request failed (${status}).`;
+  if (status === 401) return translateActive('errors.sessionExpired');
+  if (status === 403) return translateActive('errors.forbidden');
+  if (status === 404) return translateActive('errors.notFound');
+  if (status === 429) return translateActive('errors.tooManyRequests');
+  if (status >= 500) return translateActive('errors.server');
+  return translateActive('errors.requestFailed', { status });
 }
 
 async function parseBody(response: Response): Promise<unknown> {
@@ -163,7 +182,7 @@ export async function request<T>(
     });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, translateActive('errors.offline'));
   }
 
   if (response.status === 401) {
@@ -175,7 +194,7 @@ export async function request<T>(
     }
 
     onUnauthorized?.();
-    throw new ApiError(401, 'Your session has expired. Please sign in again.');
+    throw new ApiError(401, translateActive('errors.sessionExpired'));
   }
 
   if (response.status === 204) return undefined as T;
@@ -183,7 +202,11 @@ export async function request<T>(
   const parsed = await parseBody(response);
 
   if (!response.ok) {
-    throw new ApiError(response.status, extractMessage(parsed, response.status));
+    throw new ApiError(
+      response.status,
+      extractMessage(parsed, response.status),
+      extractCode(parsed),
+    );
   }
 
   return parsed as T;
@@ -211,7 +234,7 @@ export function uploadWithProgress<T>(
       try {
         token = await readToken();
       } catch {
-        reject(new ApiError(0, 'Could not read your session. Please sign in again.'));
+        reject(new ApiError(0, translateActive('errors.sessionUnreadable')));
         return;
       }
 
@@ -239,12 +262,11 @@ export function uploadWithProgress<T>(
           return;
         }
         if (xhr.status === 401) onUnauthorized?.();
-        reject(new ApiError(xhr.status, extractMessage(parsed, xhr.status)));
+        reject(new ApiError(xhr.status, extractMessage(parsed, xhr.status), extractCode(parsed)));
       };
 
-      xhr.onerror = () =>
-        reject(new ApiError(0, "Can't reach the server. Check your connection and try again."));
-      xhr.onabort = () => reject(new ApiError(0, 'Upload cancelled.'));
+      xhr.onerror = () => reject(new ApiError(0, translateActive('errors.offline')));
+      xhr.onabort = () => reject(new ApiError(0, translateActive('errors.uploadCancelled')));
 
       xhr.send(formData);
     })();

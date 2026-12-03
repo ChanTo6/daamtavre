@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/auth-context';
 import { fontSize, spacing, type Palette } from '../theme/theme';
+import { useT } from '../i18n/i18n-context';
 import { useThemedStyles } from '../theme/theme-context';
 import { Button, Loading, Screen } from './ui';
 
@@ -14,6 +15,7 @@ import { Button, Loading, Screen } from './ui';
 export function RequireAuth({ children, message }: { children: ReactNode; message: string }) {
   const styles = useThemedStyles(createStyles);
   const { user, restoring } = useAuth();
+  const t = useT();
 
   if (restoring) {
     return (
@@ -27,13 +29,13 @@ export function RequireAuth({ children, message }: { children: ReactNode; messag
     return (
       <Screen>
         <View style={styles.box}>
-          <Text style={styles.title}>Sign in required</Text>
+          <Text style={styles.title}>{t('auth.requiredTitle')}</Text>
           <Text style={styles.body}>{message}</Text>
           <Link href="/login" asChild>
-            <Button label="Sign in" onPress={() => {}} />
+            <Button label={t('login.submit')} onPress={() => {}} />
           </Link>
           <Link href="/register" asChild>
-            <Button label="Create an account" variant="ghost" onPress={() => {}} />
+            <Button label={t('auth.createAccount')} variant="ghost" onPress={() => {}} />
           </Link>
         </View>
       </Screen>

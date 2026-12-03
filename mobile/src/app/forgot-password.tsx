@@ -4,11 +4,13 @@ import { StyleSheet, Text } from 'react-native';
 import { account } from '../api/endpoints';
 import { Button, Card, Field, Heading, Muted, Screen } from '../components/ui';
 import { messageOf } from '../hooks/use-async';
+import { useT } from '../i18n/i18n-context';
 import { fontSize, spacing, type Palette } from '../theme/theme';
 import { useThemedStyles } from '../theme/theme-context';
 
 export default function ForgotPasswordScreen() {
   const styles = useThemedStyles(createStyles);
+  const t = useT();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export default function ForgotPasswordScreen() {
 
   const submit = () => {
     if (!email.trim()) {
-      setError('Enter your email address.');
+      setError(t('register.missingEmail'));
       return;
     }
 
@@ -33,16 +35,10 @@ export default function ForgotPasswordScreen() {
     return (
       <Screen scroll>
         <Card>
-          <Heading>Check your email</Heading>
-          <Text style={styles.body}>
-            If there&apos;s an account for {email.trim()}, a reset link is on its way. The link
-            expires shortly, so use it soon.
-          </Text>
-          <Muted>
-            Nothing arrived? Check spam, then try again — we don&apos;t say whether an address is
-            registered, so this screen looks the same either way.
-          </Muted>
-          <Button label="Back to sign in" onPress={() => router.replace('/login')} />
+          <Heading>{t('forgot.sentTitle')}</Heading>
+          <Text style={styles.body}>{t('forgot.sentBody', { email: email.trim() })}</Text>
+          <Muted>{t('forgot.sentHelp')}</Muted>
+          <Button label={t('forgot.backToLogin')} onPress={() => router.replace('/login')} />
         </Card>
       </Screen>
     );
@@ -51,11 +47,11 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen scroll>
       <Card>
-        <Heading>Reset your password</Heading>
-        <Muted>We&apos;ll email you a link to choose a new one.</Muted>
+        <Heading>{t('forgot.title')}</Heading>
+        <Muted>{t('forgot.body')}</Muted>
 
         <Field
-          label="Email"
+          label={t('common.email')}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -68,7 +64,7 @@ export default function ForgotPasswordScreen() {
           returnKeyType="send"
         />
 
-        <Button label="Send reset link" onPress={submit} busy={busy} />
+        <Button label={t('forgot.submit')} onPress={submit} busy={busy} />
       </Card>
     </Screen>
   );

@@ -2,6 +2,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fontSize, radius, spacing, darkPalette } from '../theme/theme';
 import { Button } from './ui';
+import { translateActive } from '../i18n/i18n-context';
 
 /**
  * Rendered by expo-router when a screen throws. Deliberately does not use ThemeProvider:
@@ -14,10 +15,8 @@ import { Button } from './ui';
 export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Something broke</Text>
-      <Text style={styles.body}>
-        This screen hit an error it couldn&apos;t recover from on its own.
-      </Text>
+      <Text style={styles.title}>{translateActive('crash.title')}</Text>
+      <Text style={styles.body}>{translateActive('crash.body')}</Text>
 
       {__DEV__ ? (
         <ScrollView style={styles.detailBox}>
@@ -25,7 +24,7 @@ export function AppErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         </ScrollView>
       ) : null}
 
-      <Button label="Try again" onPress={() => void retry()} />
+      <Button label={translateActive('common.tryAgain')} onPress={() => void retry()} />
     </View>
   );
 }

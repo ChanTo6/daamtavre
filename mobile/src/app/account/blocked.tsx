@@ -15,12 +15,14 @@ import {
   Screen,
 } from '../../components/ui';
 import { messageOf, useAsync } from '../../hooks/use-async';
+import { useT } from '../../i18n/i18n-context';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useThemedStyles } from '../../theme/theme-context';
 
 export default function BlockedUsersScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to manage who you've blocked.">
+    <RequireAuth message={t('blocked.signInRequired')}>
       <BlockedUsers />
     </RequireAuth>
   );
@@ -29,6 +31,7 @@ export default function BlockedUsersScreen() {
 function BlockedUsers() {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
+  const t = useT();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync(
@@ -40,7 +43,7 @@ function BlockedUsers() {
     moderation
       .unblock(userId)
       .then(() => {
-        toast.show('Unblocked.', 'info');
+        toast.show(t('blocked.unblocked'), 'info');
         reload(true);
       })
       .catch((caught) => toast.show(messageOf(caught), 'error'))
@@ -58,27 +61,27 @@ function BlockedUsers() {
   if (!data) {
     return (
       <Screen>
-        <ErrorState message={error ?? 'Could not load your blocked list.'} onRetry={reload} />
+        <ErrorState message={error ?? t('errors.generic')} onRetry={reload} />
       </Screen>
     );
   }
 
   return (
     <Screen scroll>
-      <Heading>Blocked people</Heading>
-      <Muted>You won&apos;t see comments from anyone on this list.</Muted>
+      <Heading>{t('screens.blocked')}</Heading>
+      <Muted>{t('blocked.body')}</Muted>
       <View style={{ height: spacing.md }} />
 
       {data.length === 0 ? (
-        <EmptyState title="Nobody blocked" body="You can block someone from their comment." />
+        <EmptyState title={t('blocked.emptyTitle')} body={t('blocked.emptyBody')} />
       ) : (
         data.map((blocked) => (
           <Card key={blocked.userId}>
             <Text style={styles.name}>{blocked.displayName}</Text>
-            <Muted>Blocked {formatDate(blocked.blockedAt)}</Muted>
+            <Muted>{t('blocked.since', { date: formatDate(blocked.blockedAt) })}</Muted>
             <View style={{ height: spacing.sm }} />
             <Button
-              label="Unblock"
+              label={t('blocked.unblock')}
               variant="secondary"
               busy={busyId === blocked.userId}
               onPress={() => unblock(blocked.userId)}

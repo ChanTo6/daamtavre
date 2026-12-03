@@ -7,6 +7,7 @@ import { RequireAuth } from '../../components/require-auth';
 import { useToast } from '../../components/toast';
 import { Button, Card, Field, Heading, Muted, Screen } from '../../components/ui';
 import { messageOf } from '../../hooks/use-async';
+import { useT } from '../../i18n/i18n-context';
 import { fontSize, spacing, type Palette } from '../../theme/theme';
 import { useThemedStyles } from '../../theme/theme-context';
 
@@ -14,8 +15,9 @@ import { useThemedStyles } from '../../theme/theme-context';
 const CONFIRMATION = 'DELETE';
 
 export default function DeleteAccountScreen() {
+  const t = useT();
   return (
-    <RequireAuth message="Sign in to manage your account.">
+    <RequireAuth message={t('security.signInRequired')}>
       <DeleteAccount />
     </RequireAuth>
   );
@@ -29,6 +31,7 @@ export default function DeleteAccountScreen() {
 function DeleteAccount() {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
+  const t = useT();
   const { endSession } = useAuth();
 
   const [password, setPassword] = useState('');
@@ -38,11 +41,11 @@ function DeleteAccount() {
 
   const submit = () => {
     if (confirmation.trim() !== CONFIRMATION) {
-      setError(`Type ${CONFIRMATION} to confirm.`);
+      setError(t('delete.typeToConfirm', { word: CONFIRMATION }));
       return;
     }
     if (!password) {
-      setError('Enter your password.');
+      setError(t('security.enterCurrent'));
       return;
     }
 
@@ -52,7 +55,7 @@ function DeleteAccount() {
       .deleteMe(password, confirmation.trim())
       .then(async () => {
         await endSession();
-        toast.show('Your account has been deleted.', 'info');
+        toast.show(t('delete.done'), 'info');
         router.dismissAll();
         router.replace('/(tabs)');
       })
@@ -63,34 +66,27 @@ function DeleteAccount() {
   return (
     <Screen scroll>
       <Card style={styles.warningCard}>
-        <Heading level={2}>Delete your account</Heading>
-        <Text style={styles.warning}>This cannot be undone.</Text>
+        <Heading level={2}>{t('delete.title')}</Heading>
+        <Text style={styles.warning}>{t('delete.cannotUndo')}</Text>
       </Card>
 
       <Card>
-        <Heading level={3}>What gets deleted</Heading>
-        <Bullet styles={styles}>Your email address, display name and bio.</Bullet>
-        <Bullet styles={styles}>Your password — the account can never be signed into again.</Bullet>
-        <Bullet styles={styles}>Every project only you ever touched, and the files in it.</Bullet>
+        <Heading level={3}>{t('delete.whatGoes')}</Heading>
+        <Bullet styles={styles}>{t('delete.goes1')}</Bullet>
+        <Bullet styles={styles}>{t('delete.goes2')}</Bullet>
+        <Bullet styles={styles}>{t('delete.goes3')}</Bullet>
 
         <View style={{ height: spacing.lg }} />
 
-        <Heading level={3}>What stays</Heading>
-        <Bullet styles={styles}>
-          Projects other people collaborated on, forked, or added files or comments to.
-        </Bullet>
-        <Bullet styles={styles}>
-          Your comments and uploads on those projects, shown as “Deleted user”.
-        </Bullet>
-        <Muted>
-          This is so the people who built on your work don&apos;t lose theirs. Nothing left behind
-          is linked to you or your email.
-        </Muted>
+        <Heading level={3}>{t('delete.whatStays')}</Heading>
+        <Bullet styles={styles}>{t('delete.stays1')}</Bullet>
+        <Bullet styles={styles}>{t('delete.stays2')}</Bullet>
+        <Muted>{t('delete.staysWhy')}</Muted>
       </Card>
 
       <Card>
         <Field
-          label="Your password"
+          label={t('security.currentPassword')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -99,7 +95,7 @@ function DeleteAccount() {
         />
 
         <Field
-          label={`Type ${CONFIRMATION} to confirm`}
+          label={t('delete.typeToConfirm', { word: CONFIRMATION })}
           value={confirmation}
           onChangeText={setConfirmation}
           autoCapitalize="characters"
@@ -107,14 +103,9 @@ function DeleteAccount() {
           error={error}
         />
 
-        <Button
-          label="Delete my account permanently"
-          variant="danger"
-          busy={busy}
-          onPress={submit}
-        />
+        <Button label={t('delete.submit')} variant="danger" busy={busy} onPress={submit} />
         <View style={{ height: spacing.sm }} />
-        <Button label="Keep my account" variant="ghost" onPress={() => router.back()} />
+        <Button label={t('delete.keep')} variant="ghost" onPress={() => router.back()} />
       </Card>
     </Screen>
   );

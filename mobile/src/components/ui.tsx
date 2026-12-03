@@ -13,6 +13,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useT } from '../i18n/i18n-context';
 import { fontSize, radius, spacing, type Palette } from '../theme/theme';
 import { useTheme, useThemedStyles } from '../theme/theme-context';
 
@@ -203,10 +204,13 @@ export function Loading({ label }: { label?: string }) {
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const t = useT();
   return (
     <View style={styles.stateBox}>
       <Text style={[styles.stateText, { color: colors.danger }]}>{message}</Text>
-      {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} /> : null}
+      {onRetry ? (
+        <Button label={t('common.tryAgain')} variant="secondary" onPress={onRetry} />
+      ) : null}
     </View>
   );
 }
@@ -218,6 +222,33 @@ export function EmptyState({ title, body }: { title: string; body?: string }) {
       <Text style={styles.emptyTitle}>{title}</Text>
       {body ? <Text style={styles.stateText}>{body}</Text> : null}
     </View>
+  );
+}
+
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={() => onChange(!checked)}
+      style={styles.checkboxRow}
+      hitSlop={4}
+    >
+      <View style={[styles.checkboxBox, checked && styles.checkboxBoxChecked]}>
+        {checked ? <Text style={styles.checkboxTick}>✓</Text> : null}
+      </View>
+      <Text style={styles.checkboxLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -375,5 +406,36 @@ const createStyles = (colors: Palette) =>
       height: 1,
       backgroundColor: colors.border,
       marginVertical: spacing.lg,
+    },
+    checkboxRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      marginBottom: spacing.md,
+    },
+    checkboxBox: {
+      width: 22,
+      height: 22,
+      borderRadius: radius.sm,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+    checkboxBoxChecked: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    checkboxTick: {
+      color: colors.onAccent,
+      fontSize: fontSize.sm,
+      fontWeight: '800',
+    },
+    checkboxLabel: {
+      flex: 1,
+      color: colors.text,
+      fontSize: fontSize.sm,
+      lineHeight: 20,
     },
   });
